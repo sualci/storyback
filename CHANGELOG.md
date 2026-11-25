@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to StoryBack are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/). The version shown in the app comes from `src/common/pbr_version.h`.
+
+## [Unreleased]
+
+First version, not released yet (it will be 1.0.0).
+
+### Added
+
+- **In progress** list of the EPUB books you have started and not finished (at least 1 % read), with cover,
+  author, progress and saved-recap mark, from a read-only copy of the reader's library database.
+- Book screen with the book data and, below it, the saved recap of the current position, the button to create
+  it, or the last error with a retry button.
+- Spoiler-free recaps: only the text before the verified reading position (EPUB CFI) is sent; if the position
+  cannot be verified, nothing is sent. Recaps are written in the language of the book.
+- Bring your own AI: `config.txt` chooses the service (`provider=gemini` or `provider=openai` for
+  OpenAI-compatible services and local AIs such as Ollama or LM Studio), `endpoint`, `model` and `api_key`
+  (optional for local servers). **Menu > AI settings** explains where to edit it; **Test connection** is in the
+  main menu.
+- Saved recaps per book, shown offline until you read further; **Delete saved recaps** in the menu.
+- Consent dialog before the first text is sent, remembered per server.
+- Clear error messages for Wi-Fi, API key, quota, connection, unsupported or DRM-protected EPUBs and
+  unverifiable positions; technical **Details** screen.
+- Firmware status bar and app header (home, title, menu, refresh) on every screen.
+- Custom icon and title in the Applications menu (`view.json`, with backup).
+- EPUB support for UTF-8, UTF-16 and Latin-1/Windows-1252 documents.
+- English user interface; README, privacy notes and MIT license.

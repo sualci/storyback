@@ -1,0 +1,43 @@
+# StoryBack - AI settings
+# Edit this file as /mnt/ext1/system/storyback/config.txt on the PocketBook
+# (from a PC over USB: <PocketBook>/system/storyback/config.txt).
+# StoryBack creates it the first time you open Menu > AI settings.
+# "key=value" lines; lines starting with # are ignored.
+#
+# StoryBack works with any AI service that speaks one of two protocols:
+#   provider=gemini   Google Gemini (default)
+#   provider=openai   OpenAI-compatible: OpenAI, OpenRouter, Groq, Ollama,
+#                     LM Studio, llama.cpp, your own server at home...
+# Your key is never written to the logs.
+
+# ---------------------------------------------------------------- example: Gemini
+# Free key at https://aistudio.google.com/apikey
+provider=gemini
+api_key=
+model=gemini-2.5-flash
+
+# ------------------------------------------------- example: OpenAI-compatible hosted
+#provider=openai
+#endpoint=https://api.openai.com/v1
+#api_key=sk-...
+#model=gpt-4o-mini
+
+# ------------------------------------------- example: your own AI (Ollama on a PC)
+# Use http:// and the address of the computer that runs it; no key needed.
+#provider=openai
+#endpoint=http://192.168.1.50:11434/v1
+#model=llama3.1:8b
+
+# ---------------------------------------------------------------- optional
+# Maximum bytes of read text sent (only the most recent part).
+# 500000 (default) is about 80,000 words (some 250-330 paperback pages) and
+# about 125k tokens. Range 2000-2000000. Small local models need a lower value
+# (for example 60000) that fits their context window.
+#max_chars=500000
+
+# Seconds per attempt and number of attempts (temporary errors only).
+#timeout=90
+#attempts=2
+
+# Root certificate file (PEM) if the secure connection fails.
+#ca_file=/mnt/ext1/system/storyback/cacert.pem

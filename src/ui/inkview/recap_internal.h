@@ -1,0 +1,53 @@
+#ifndef PBRECAP_RECAP_INTERNAL_H
+#define PBRECAP_RECAP_INTERNAL_H
+
+#include "ui/inkview/recap_screen.h"
+
+/* Private interface between the parts of the StoryBack UI:
+ *  - recap_screen.c:  views, drawing, navigation and input dispatch.
+ *  - recap_layout.c:  recap text -> blocks -> pages.
+ *  - recap_actions.c: verification, recap creation, Wi-Fi, logs, launcher.
+ *  - recap_menu.c:    header menu (AI settings, test connection, delete recaps, about). */
+
+/* recap_screen.c */
+const PbrBookPosition *recap_selected_book(const recap_screen *s);
+/* "Working..." message below the header; input is ignored until recap_finish(). */
+void recap_busy(recap_screen *s, const char *msg);
+void recap_redraw(recap_screen *s, int full);
+/* Leaves the busy state and repaints the current view. */
+void recap_finish(recap_screen *s);
+/* Re-reads which books of the list have a saved recap (after deleting them). */
+void recap_refresh_saved_flags(recap_screen *s);
+
+/* recap_layout.c */
+/* Splits s->recap into blocks and pages for the s->content area. */
+void recap_layout_prepare(recap_screen *s);
+/* Draws one page starting at `start`. Returns 1 and fills *next when more
+ * text remains, 0 at the end. */
+int recap_layout_page(recap_screen *s, recap_page start, recap_page *next);
+
+/* recap_actions.c */
+int recap_ensure_data_dir(void);
+/* Moves the data folder of the "PocketBook Recap" versions (config, consent,
+ * cache, saved recaps) to RECAP_DATA_DIR once, before anything is read. */
+void recap_migrate_legacy_data(void);
+/* Installs the icons and the title in the firmware Applications menu
+ * (view.json). Only writes when something changed; result in launcher.log. */
+void recap_register_launcher(void);
+/* BOOK screen: shows the saved recap of the current position, if any. */
+void recap_load_saved(recap_screen *s);
+/* "Create recap" / "Try again": AI settings check, consent, Wi-Fi, request. */
+void recap_create(recap_screen *s);
+/* "Details": re-verifies the position and shows the technical report. */
+void recap_show_details(recap_screen *s);
+/* Menu > Test connection (no API key needed). */
+void recap_test_connection(recap_screen *s);
+
+/* Explains that the AI (service, model, token) is set in config.txt, creating
+ * the file from the template if missing. */
+void recap_show_ai_help(recap_screen *s, const char *title);
+
+/* recap_menu.c */
+void recap_open_menu(recap_screen *s);
+
+#endif

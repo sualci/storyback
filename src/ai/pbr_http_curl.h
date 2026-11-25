@@ -1,0 +1,24 @@
+#ifndef PBR_HTTP_CURL_H
+#define PBR_HTTP_CURL_H
+
+#include "ai/pbr_ai.h"
+
+/* libcurl implementation of PbrHttpFn (device build: libcurl 7.82 / NSS from
+ * the B300 SDK sysroot). Verifies the server certificate; never disables
+ * verification. Response bodies are capped at PBR_HTTP_MAX_BODY. */
+
+#define PBR_HTTP_MAX_BODY (2u * 1024u * 1024u)
+
+typedef struct {
+  const char *ca_file; /* optional CURLOPT_CAINFO; NULL or "" = library default */
+  char curl_version[96];
+} PbrCurlCtx;
+
+/* Call once per process before any request (curl_global_init). */
+int pbr_http_curl_global_init(void);
+void pbr_http_curl_global_cleanup(void);
+
+int pbr_http_curl(void *ctx, const char *url, const char *const *headers, const char *body,
+                  size_t body_len, long timeout_s, PbrHttpResponse *out);
+
+#endif

@@ -1,0 +1,125 @@
+#ifndef PBRECAP_RECAP_SCREEN_H
+#define PBRECAP_RECAP_SCREEN_H
+
+#include <inkview.h>
+
+#include "app/pbr_recap_session.h"
+
+/* StoryBack UI. Every screen shows the firmware status bar, then the app
+ * header ([home] StoryBack [menu]), then a title row and the content:
+ *  - LIST:    "In progress": unfinished EPUBs already started (cover, title,
+ *             author, % read), from explorer-3.db (read-only snapshot).
+ *  - BOOK:    a strip with the book data, and below it the saved recap of the
+ *             current position (paginated), or the button to create it, or
+ *             the last error with a retry button.
+ *  - DETAILS: technical report of the position check (CFI, XHTML, offsets).
+ * All logic lives in src/app, src/position and src/ai. The UI itself is split
+ * into recap_screen.c (views and input), recap_layout.c (recap pagination),
+ * recap_actions.c (verification, AI call, logs) and recap_menu.c (header
+ * menu: AI settings, test connection, delete recaps, about); see recap_internal.h. Only the
+ * functions below are used by main.c. */
+
+/* Device paths. The firmware database is only ever read (copied byte by byte
+ * into RECAP_TMP_DIR, see pbr_position_db.h). The app's own files live in
+ * RECAP_DATA_DIR, never inside the firmware folders. */
+#define RECAP_FIRMWARE_DB "/mnt/ext1/system/explorer-3/explorer-3.db"
+#define RECAP_TMP_DIR "/tmp"
+#define RECAP_DATA_DIR "/mnt/ext1/system/storyback"
+/* Data folder of the versions named "PocketBook Recap"; moved to RECAP_DATA_DIR
+ * on the first start (see recap_migrate_legacy_data). */
+#define RECAP_LEGACY_DATA_DIR "/mnt/ext1/system/pbrecap"
+#define RECAP_CACHE_FILE RECAP_DATA_DIR "/extract.cache"
+#define RECAP_LOG_FILE RECAP_DATA_DIR "/recap.log"
+#define RECAP_CONFIG_FILE RECAP_DATA_DIR "/config.txt"   /* provider, endpoint, api_key, model */
+#define RECAP_CONSENT_FILE RECAP_DATA_DIR "/consent"     /* host the user agreed to send text to */
+#define RECAP_STORE_DIR RECAP_DATA_DIR "/recaps"         /* one recap per book */
+#define RECAP_AI_LOG_FILE RECAP_DATA_DIR "/recap_ai.log" /* metadata only, never the key/text */
+
+/* Launcher (Applications menu) entry: title and icon, see pbr_launcher.h. */
+#define RECAP_APP_ID "U_storyback"
+#define RECAP_APP_PATH "/mnt/ext1/applications/StoryBack.app" /* if /proc/self/exe fails */
+#define RECAP_LAUNCHER_CONFIG "/mnt/ext1/system/config/desktop/view.json"
+#define RECAP_LAUNCHER_BACKUP RECAP_LAUNCHER_CONFIG ".storyback-backup"
+#define RECAP_ICON_DIR "/mnt/ext1/applications/icons"
+#define RECAP_ICON_REL "applications/icons/storyback.bmp"   /* relative to /mnt/ext1 */
+#define RECAP_ICON_FOCUSED_REL "applications/icons/storyback_f.bmp"
+#define RECAP_LAUNCHER_LOG RECAP_DATA_DIR "/launcher.log"
+
+#define RECAP_MAX_BOOKS 12
+#define RECAP_MAX_BLOCKS 96
+#define RECAP_MAX_PAGES 40
+
+typedef struct {
+    int x, y, w, h;
+} recap_rect;
+
+typedef enum { VIEW_LIST = 0, VIEW_BOOK, VIEW_DETAILS } recap_view;
+
+/* What the BOOK screen shows below the book strip. */
+typedef enum { RECAP_NONE = 0, RECAP_READY, RECAP_ERROR } recap_state;
+
+typedef enum { BLOCK_HEADING = 0, BLOCK_PARA, BLOCK_BULLET, BLOCK_NOTE } recap_block_type;
+
+typedef struct {
+    recap_block_type type;
+    int start, len;           /* byte range in recap_screen.recap_layout */
+} recap_block;
+
+typedef struct {
+    int block, offset;        /* first block of the page and offset inside it */
+} recap_page;
+
+typedef struct {
+    int screen_w, screen_h, top;   /* top: first row below the status bar */
+    ifont *header_font, *title_font, *heading_font, *body_font, *small_font, *button_font;
+    ibitmap *icon_refresh, *icon_back, *icon_prev, *icon_next;
+    recap_view view;
+    const char *busy;          /* status text while working, NULL when idle */
+
+    /* layout, shared by every screen */
+    recap_rect header, home_button, menu_button;
+    recap_rect title_row, back_button, refresh_button;
+    recap_rect footer_prev, footer_mid, footer_next;
+    /* BOOK */
+    recap_rect strip, details_button, recap_title_row, content, primary_button;
+    /* LIST */
+    int list_top, rows_per_page, row_h;
+
+    /* LIST */
+    int list_loaded;
+    char list_error[200];
+    PbrBookPosition books[RECAP_MAX_BOOKS];
+    int book_count, list_page;
+    ibitmap *thumbs[RECAP_MAX_BOOKS];
+    int thumb_tried[RECAP_MAX_BOOKS];
+    int saved[RECAP_MAX_BOOKS];
+
+    /* BOOK */
+    int selected;
+    ibitmap *cover;
+    recap_state state;
+    long long saved_created;   /* when the shown recap was made */
+    char error_title[120], error_hint[400], error_detail[300];
+
+    /* verification / DETAILS */
+    PbrRecapSession session;
+    PbrRecapReport report;
+    char text[4096];
+
+    /* recap text and its pages */
+    char recap[16384];         /* as stored / produced */
+    char recap_layout[16384];  /* recap split into NUL-terminated blocks */
+    recap_block blocks[RECAP_MAX_BLOCKS];
+    int block_count;
+    recap_page pages[RECAP_MAX_PAGES];
+    int page_count, page;
+
+} recap_screen;
+
+void recap_screen_init(recap_screen *s);
+void recap_screen_show(recap_screen *s);
+int recap_screen_pointer_up(recap_screen *s, int x, int y);
+int recap_screen_key_up(recap_screen *s, int key);
+void recap_screen_destroy(recap_screen *s);
+
+#endif

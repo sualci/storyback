@@ -1,0 +1,41 @@
+# Generated build output and CMake build trees
+/build/
+/cmake-build-*/
+
+# Per-user CMake presets
+/CMakeUserPresets.json
+
+# Real settings and secrets: never commit an API key
+# (tools/config.example.txt is the template and must keep api_key empty)
+config.txt
+*.env
+.env*
+
+# Files copied from a reader while debugging (logs, databases, recaps)
+*.log
+*.db
+*.db-wal
+*.db-shm
+extract.cache
+consent
+
+# Local backups and archives
+*.zip
+*.tgz
+*.bak
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors and local tool settings
+.vscode/
+.idea/
+*.code-workspace
+.claude/
+
+# OS and editor temporary files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
