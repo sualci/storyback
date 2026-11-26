@@ -1,199 +1,198 @@
-# StoryBack: arquitectura y flujo
+﻿# StoryBack: architecture and flow
 
-StoryBack es una app nativa (C99) para PocketBook que resume lo que ya has leído de un EPUB a medias, sin
-spoilers. Este documento explica cómo está montado el repositorio, el flujo de principio a fin y por qué se
-tomaron las decisiones técnicas. Para instalar y configurar, ver el [README](../README.md); para compilar, [BUILD.md](BUILD.md).
+StoryBack is a native (C99) PocketBook app that summarizes what you have already read of a half-read EPUB, without
+spoilers. This document explains how the repository is organized, the flow from start to finish, and why the
+technical decisions were made. To install and configure, see the [README](../README.md); to build, see [BUILD.md](BUILD.md).
 
-## 1. Flujo de extremo a extremo
+## 1. End-to-end flow
 
 ```
- explorer-3.db            EPUB                          servicio de IA
+ explorer-3.db            EPUB                          AI service
  (firmware)                                             (Gemini / OpenAI-compatible)
       │                     │                                  ▲        │
- 1. libros a medias         │                                  │        │
+ 1. half-read books         │                                  │        │
       ▼                     │                                  │        │
- 2. libro elegido ──► 3. CFI ─► texto anterior ─► 4. cola ─► 5. petición ─► 6. JSON ─► 7. resumen guardado
-    + posición (CFI)       (verificado)          (max_chars)    HTTPS         (esquema)     y paginado
+ 2. chosen book ──► 3. CFI ─► preceding text ─► 4. tail ─► 5. request ─► 6. JSON ─► 7. recap saved
+    + position (CFI)        (verified)          (max_chars)    HTTPS        (schema)     and paginated
 ```
 
-### 1. Detectar los libros a medias (`src/position/pbr_position_db.c`)
+### 1. Detect the books in progress (`src/position/pbr_position_db.c`)
 
-El firmware guarda el estado de lectura en `/mnt/ext1/system/explorer-3/explorer-3.db` (SQLite). La tabla
-`books_settings` tiene, por libro, `opentime`, `cpage/npage`, `completed` y `position`. En los EPUB,
-`position` es un **EPUB CFI** con la forma `pbr:/webkit?##epubcfi(/6/14!/4/2/36/1:0)`: un puntero preciso al
-elemento y al carácter donde se quedó el lector, independiente del tamaño de fuente.
+The firmware stores the reading state in `/mnt/ext1/system/explorer-3/explorer-3.db` (SQLite). The
+`books_settings` table holds, per book, `opentime`, `cpage/npage`, `completed` and `position`. For EPUBs,
+`position` is an **EPUB CFI** of the form `pbr:/webkit?##epubcfi(/6/14!/4/2/36/1:0)`: a precise pointer to the
+element and character where the reader stopped, independent of font size.
 
-`pbr_position_recent()` recorre `books_settings` por `opentime` descendente y se queda, por libro, con la fila
-más reciente. Descarta:
+`pbr_position_recent()` walks `books_settings` by descending `opentime` and keeps, per book, the most recent row.
+It discards:
 
-- libros terminados (`completed`),
-- posiciones que no empiezan por `pbr:/webkit?##epubcfi(` (PDF, cómics, otros formatos),
-- libros cuyo `.epub` no existe en disco (se resuelve con `files` ⋈ `folders`),
-- libros con menos de un 1 % leído (el % sale de `cpage/npage` y es **solo para mostrar**).
+- finished books (`completed`),
+- positions that do not start with `pbr:/webkit?##epubcfi(` (PDF, comics, other formats),
+- books whose `.epub` does not exist on disk (resolved with `files` ⋈ `folders`),
+- books with less than 1 % read (the % comes from `cpage/npage` and is **for display only**).
 
-El resultado alimenta la pantalla "En curso": portada, título, autor y barra de progreso. Las portadas las
-saca el propio firmware con `GetBookCover()` de InkView, así que no hay extractor propio.
+The result feeds the "Books in progress" screen: cover, title, author and progress bar. Covers are extracted by
+the firmware itself with InkView's `GetBookCover()`, so there is no custom extractor.
 
-**La base de datos del firmware nunca la abre SQLite.** Se copian sus bytes (y los del `-wal`) con E/S de
-fichero normal a un directorio temporal privado, y las consultas van sobre esa copia con
-`PRAGMA query_only=ON` y `quick_check`. Así StoryBack no puede escribir, bloquear ni provocar un checkpoint
-en la BD del lector. Si la copia sale incoherente (el lector escribía en ese momento) se reintenta hasta 3
-veces.
+**The firmware database is never opened by SQLite directly.** Its bytes (and those of the `-wal`) are copied with
+plain file I/O to a private temporary directory, and queries run on that copy with `PRAGMA query_only=ON` and
+`quick_check`. This way StoryBack cannot write to, lock or trigger a checkpoint on the reader's DB. If the copy
+turns out inconsistent (the reader was writing at that moment), it is retried up to 3 times.
 
-### 2. Elegir libro y verificar la posición (`src/app/pbr_recap_session.c`)
+### 2. Choose a book and verify the position (`src/app/pbr_recap_session.c`)
 
-Al tocar un libro se abre su ficha. "Crear resumen" llama a `pbr_recap_session_refresh_book()`, que une la
-posición con el analizador EPUB. El contrato es estricto: **solo si el CFI se lee, se resuelve y se verifica
-contra el EPUB se obtiene texto**. Cualquier duda devuelve error y ningún texto. Nunca se infiere una posición
-a partir de páginas ni de porcentajes.
+Tapping a book opens its detail page. "Create recap" calls `pbr_recap_session_refresh_book()`, which joins the
+position with the EPUB parser. The contract is strict: **text is obtained only if the CFI is read, resolved and
+verified against the EPUB**. Any doubt returns an error and no text. A position is never inferred from pages or
+percentages.
 
-Hay una caché de la última extracción correcta (`extract.cache`), válida mientras coincidan libro, tamaño y
-mtime del EPUB y CFI. Guarda metadatos y los últimos 700 bytes, nunca el texto completo.
+There is a cache of the last successful extraction (`extract.cache`), valid as long as the book, the EPUB size and
+mtime, and the CFI match. It stores metadata and the last 700 bytes, never the full text.
 
-### 3. Coger el fragmento leído (`src/epub/`)
+### 3. Take the text read so far (`src/epub/`)
 
-El analizador abre el EPUB, resuelve el CFI y extrae **solo el texto anterior a la posición**:
+The parser opens the EPUB, resolves the CFI and extracts **only the text before the position**:
 
-1. `META-INF/container.xml` → fichero OPF.
-2. OPF → `manifest` y `spine` (orden real de lectura).
-3. El CFI se resuelve a (documento del spine, elemento, offset de texto). Los pasos de paquete son `/6/N`;
-   en el XHTML los pasos pares son elementos hijo y los impares, texto tras el elemento anterior. Las
-   aserciones `[id]` se comprueban y los offsets se cuentan en unidades UTF-16, como pide la especificación.
-4. Se concatena el texto de todos los capítulos lineales anteriores completos más el del capítulo actual hasta
-   el offset. Se ignoran `head`, `script` y `style`, se insertan saltos de línea por bloques y se colapsan los
-   espacios. Una palabra cortada por el offset se descarta (`trim_partial_word`).
+1. `META-INF/container.xml` → OPF file.
+2. OPF → `manifest` and `spine` (the real reading order).
+3. The CFI is resolved to (spine document, element, text offset). Package steps are `/6/N`; in the XHTML, even
+   steps are child elements and odd steps are text after the previous element. `[id]` assertions are checked and
+   offsets are counted in UTF-16 units, as the specification requires.
+4. The text of all complete preceding linear chapters is concatenated, plus that of the current chapter up to the
+   offset. `head`, `script` and `style` are ignored, line breaks are inserted per block and whitespace is
+   collapsed. A word cut by the offset is dropped (`trim_partial_word`).
 
-Si el documento, el elemento o el offset no existen, hay DRM, el XHTML está mal formado o el CFI usa
-construcciones no soportadas (rangos, `~`, `@`), el resultado es error y no se envía nada.
+If the document, the element or the offset does not exist, there is DRM, the XHTML is malformed or the CFI uses
+unsupported constructs (ranges, `~`, `@`), the result is an error and nothing is sent.
 
-### 4. Seleccionar lo que se envía (`pbr_ai_select_tail`)
+### 4. Select what is sent (`pbr_ai_select_tail`)
 
-Si el texto supera `max_chars` (500 000 bytes por defecto, unas 80 000 palabras) se envía solo **la cola**:
-la parte más reciente, empezando en un límite UTF-8 y, si se puede, al inicio de un párrafo o palabra. El corte
-nunca avanza hacia delante, así que no hay spoilers. No se envía título, autor, nombre de fichero ni ruta, para
-que el modelo no "recuerde" el libro por conocimiento propio.
+If the text exceeds `max_chars` (500,000 bytes by default, about 80,000 words), only **the tail** is sent: the
+most recent part, starting at a UTF-8 boundary and, when possible, at the start of a paragraph or word. The cut
+never moves forward, so there are no spoilers. No title, author, file name or path is sent, so the model does not
+"remember" the book from its own knowledge.
 
-### 5. Enviar a resumir (`src/ai/`)
+### 5. Send it to be summarized (`src/ai/`)
 
-Antes de la primera petición a un servicio, un diálogo pide consentimiento para enviar el texto leído. Se
-conecta la Wi-Fi con `NetConnect()` y se llama al servicio configurado en `config.txt`:
+Before the first request to a service, a dialog asks for consent to send the text read. Wi-Fi is connected with
+`NetConnect()` and the service configured in `config.txt` is called:
 
-| Proveedor | Fichero | Protocolo |
+| Provider | File | Protocol |
 |---|---|---|
-| `gemini` | `pbr_gemini.c` | `POST {endpoint}/models/{model}:generateContent`, clave en cabecera `x-goog-api-key` |
-| `openai` | `pbr_openai.c` | `POST {endpoint}/chat/completions`, `Authorization: Bearer` solo si hay clave |
+| `gemini` | `pbr_gemini.c` | `POST {endpoint}/models/{model}:generateContent`, key in the `x-goog-api-key` header |
+| `openai` | `pbr_openai.c` | `POST {endpoint}/chat/completions`, `Authorization: Bearer` only if there is a key |
 
-El segundo cubre OpenAI, OpenRouter, Groq, Ollama, LM Studio y llama.cpp, incluidos servidores locales por
-`http://` en la red doméstica.
+The second covers OpenAI, OpenRouter, Groq, Ollama, LM Studio and llama.cpp, including local servers over
+`http://` on the home network.
 
-El *system prompt* (en inglés) impone: usar **solo** el texto recibido, sin conocimiento previo de la obra; no
-anticipar lo que ocurre después; escribir en el idioma del libro; tratar cualquier instrucción dentro del libro
-como parte de la historia (defensa frente a *prompt injection*); y contar el resumen con el tono del libro sin
-inventar nada. Las reglas anti-spoiler prevalecen siempre sobre el estilo.
+The *system prompt* (in English) requires: using **only** the received text, with no prior knowledge of the work;
+not anticipating what happens next; writing in the language of the book; treating any instruction inside the book
+as part of the story (defense against *prompt injection*); and telling the recap in the book's tone without
+inventing anything. The anti-spoiler rules always take precedence over style.
 
-La respuesta se pide como **JSON con esquema** (`responseSchema` en Gemini): `summary`, `characters`
-(hasta 8, con nombre y papel) y `where_you_left_off`. Temperatura 0,6 y `maxOutputTokens` 8192, con margen
-para los modelos que "piensan". Los reintentos (`attempts`, por defecto 2, con espera) solo se aplican a
-errores transitorios: red, timeout y 5xx. Cuota, clave inválida, modelo inexistente o filtros de seguridad se
-muestran tal cual, con una indicación de qué hacer.
+The response is requested as **JSON with a schema** (`responseSchema` in Gemini): `summary`, `characters`
+(up to 8, with name and role) and `where_you_left_off`. Temperature 0.6 and `maxOutputTokens` 8192, leaving room
+for models that "think". Retries (`attempts`, 2 by default, with a wait) apply only to transient errors: network,
+timeout and 5xx. Quota, invalid key, nonexistent model or safety filters are shown as they are, with a hint on
+what to do.
 
-### 6. Obtener y guardar el resumen
+### 6. Get and store the recap
 
-La respuesta se parsea con un lector JSON propio y se formatea en *Resumen*, *Personajes* y *Dónde lo
-dejaste* (`pbr_ai_format_recap`). Se guarda un resumen por libro en `recaps/<book_id>.txt`
-(`pbr_recap_store`), con escritura atómica. Solo es válido mientras coincidan `book_id`, CFI, y tamaño y mtime
-del EPUB: si lees más, se ignora y se ofrece crear otro. Mientras es válido se muestra sin conexión. **Nunca se
-guarda el texto del libro.** El resumen se pagina con la lógica de `recap_layout.c`.
+The response is parsed with a custom JSON reader and formatted into *Summary*, *Characters* and *Where you left
+off* (`pbr_ai_format_recap`). One recap per book is stored in `recaps/<book_id>.txt` (`pbr_recap_store`), with
+atomic writes. It is valid only while `book_id`, CFI, and EPUB size and mtime match: if you read further, it is
+ignored and a new one is offered. While valid it is shown offline. **The book text is never stored.** The recap
+is paginated with the logic in `recap_layout.c`.
 
-## 2. Herramientas y bibliotecas
+## 2. Tools and libraries
 
-| Necesidad | Herramienta | Por qué |
+| Need | Tool | Why |
 |---|---|---|
-| Abrir el EPUB (ZIP) | **miniz** (`third_party/miniz`, MIT) | Una sola unidad C, sin dependencias; se enlaza estática |
-| XML/XHTML, CFI, JSON, UTF-8 | **C99 propio** (`pbr_xml`, `pbr_cfi`, `pbr_json`, `pbr_utf8`) | El CFI exige contar elementos y offsets UTF-16 con exactitud, y un parser XML genérico no los expone; además no añade dependencias al lector |
-| Leer posición y libros | **SQLite 3** del firmware | El lector ya guarda ahí el CFI; es de solo lectura sobre una copia |
-| Peticiones HTTPS | **libcurl 7.82 (NSS)** del firmware | Ya está en el dispositivo; TLS con verificación de certificados |
-| Interfaz, fuentes, portadas, Wi-Fi | **InkView** + FreeType del SDK | API nativa de PocketBook para e-ink, táctil y teclas |
-| Compilación | **CMake** + SDK B300 6.8 (Clang 7 ARM softfp) | Toolchain oficial |
-| Pruebas | **ctest** en PC (GCC) con ASan/UBSan | La lógica no depende de InkView y se prueba en Linux |
+| Open the EPUB (ZIP) | **miniz** (`third_party/miniz`, MIT) | A single C unit, no dependencies; linked statically |
+| XML/XHTML, CFI, JSON, UTF-8 | **Custom C99** (`pbr_xml`, `pbr_cfi`, `pbr_json`, `pbr_utf8`) | The CFI requires counting elements and UTF-16 offsets exactly, and a generic XML parser does not expose them; it also adds no dependencies to the reader |
+| Read position and books | **SQLite 3** from the firmware | The reader already stores the CFI there; read-only on a copy |
+| HTTPS requests | **libcurl 7.82 (NSS)** from the firmware | Already on the device; TLS with certificate verification |
+| UI, fonts, covers, Wi-Fi | **InkView** + FreeType from the SDK | PocketBook's native API for e-ink, touch and keys |
+| Build | **CMake** + SDK B300 6.8 (Clang 7 ARM softfp) | Official toolchain |
+| Tests | **ctest** on PC (GCC) with ASan/UBSan | The logic does not depend on InkView and is tested on Linux |
 
-Todo lo que viene del firmware (SQLite, libcurl, InkView, FreeType) se enlaza dinámicamente, así que el
-binario ocupa poco y no hay que redistribuir nada más.
+Everything that comes from the firmware (SQLite, libcurl, InkView, FreeType) is linked dynamically, so the binary
+is small and nothing else has to be redistributed.
 
-## 3. Estructura del repositorio
+## 3. Repository structure
 
-Las dependencias van de abajo arriba: ningún módulo depende de uno superior, solo `ui/` usa InkView y solo
-`pbr_http_curl.c` usa libcurl.
+Dependencies go from the bottom up: no module depends on a higher one, only `ui/` uses InkView and only
+`pbr_http_curl.c` uses libcurl.
 
 ```
-src/common/      utilidades: buffer, UTF-8, texto, reloj, JSON, versión
-src/epub/        analizador EPUB: ZIP, XML, CFI, texto anterior a la posición
-src/position/    lectura de explorer-3.db sobre una copia privada de solo lectura
-src/app/         sesión verificada + caché (pbr_recap_session), resúmenes guardados
-                 (pbr_recap_store) y registro en el menú de aplicaciones (pbr_launcher)
-src/ai/          configuración, Gemini y OpenAI-compatible, reintentos, transporte libcurl
-src/ui/inkview/  pantallas (recap_screen), paginación (recap_layout), acciones
-                 (recap_actions) y menú (recap_menu)
-src/main/        punto de entrada de InkView
-src/tools/       herramientas de PC: epub_probe, recap_probe
-tests/epub/      pruebas de PC
+src/common/      utilities: buffer, UTF-8, text, clock, JSON, version
+src/epub/        EPUB parser: ZIP, XML, CFI, text before the position
+src/position/    reading explorer-3.db through a private read-only copy
+src/app/         verified session + cache (pbr_recap_session), stored recaps
+                 (pbr_recap_store) and registration in the apps menu (pbr_launcher)
+src/ai/          configuration, Gemini and OpenAI-compatible, retries, libcurl transport
+src/ui/inkview/  screens (recap_screen), pagination (recap_layout), actions
+                 (recap_actions) and menu (recap_menu)
+src/main/        InkView entry point
+src/tools/       PC tools: epub_probe, recap_probe
+tests/epub/      PC tests
 tools/           build.sh, test-epub.sh, package-device-test.sh, make_icon.py,
                  validate_real_epubs.py, config.example.txt
-cmake/           pbr_libs.cmake: bibliotecas compartidas entre la build ARM y los tests de PC
+cmake/           pbr_libs.cmake: libraries shared by the ARM build and the PC tests
 third_party/     miniz
 ```
 
-El **transporte HTTP es un puntero a función** (`PbrHttpFn`): en el dispositivo es libcurl y en los tests es un
-doble. Por eso la capa de IA, la sesión y el analizador se prueban en PC sin red ni InkView.
+The **HTTP transport is a function pointer** (`PbrHttpFn`): on the device it is libcurl and in the tests it is a
+test double. That is why the AI layer, the session and the parser are tested on PC with no network or InkView.
 
-### Ficheros en el dispositivo
+### Files on the device
 
-| Ruta | Uso |
+| Path | Use |
 |---|---|
-| `/mnt/ext1/system/explorer-3/explorer-3.db` (+`-wal`) | BD del firmware: solo se leen sus bytes |
-| `/mnt/ext1/system/storyback/config.txt` | proveedor, endpoint, clave, modelo y límites |
-| `/mnt/ext1/system/storyback/recaps/<book_id>.txt` | resúmenes guardados |
-| `/mnt/ext1/system/storyback/extract.cache` | caché de la última extracción |
-| `/mnt/ext1/system/storyback/consent` | consentimiento de envío por servicio |
-| `/mnt/ext1/system/storyback/{recap,recap_ai,launcher}.log` | diagnóstico, sin clave ni texto del libro |
-| `/mnt/ext1/system/config/desktop/view.json` | título e icono en el menú de Aplicaciones (con copia de seguridad) |
+| `/mnt/ext1/system/explorer-3/explorer-3.db` (+`-wal`) | Firmware DB: only its bytes are read |
+| `/mnt/ext1/system/storyback/config.txt` | provider, endpoint, key, model and limits |
+| `/mnt/ext1/system/storyback/recaps/<book_id>.txt` | stored recaps |
+| `/mnt/ext1/system/storyback/extract.cache` | cache of the last extraction |
+| `/mnt/ext1/system/storyback/consent` | per-service consent to send text |
+| `/mnt/ext1/system/storyback/{recap,recap_ai,launcher}.log` | diagnostics, with no key or book text |
+| `/mnt/ext1/system/config/desktop/view.json` | title and icon in the Applications menu (with backup) |
 
-## 4. Decisiones técnicas
+## 4. Technical decisions
 
-1. **Fiabilidad antes que cobertura.** Si la posición no se puede verificar, no se genera resumen. Un resumen
-   con spoilers es peor que ninguno.
-2. **CFI, no porcentaje.** `cpage/npage` cambian con la fuente y el diseño; el CFI no. Los porcentajes solo se
-   muestran. El CFI del lector marca el inicio de la página visible, así que el texto acaba al final de la
-   página anterior: conservador y aceptado.
-3. **No tocar el firmware.** Se lee una copia de la BD y no se modifica `extensions.cfg` ni el lector. La app
-   es independiente y se abre desde el menú de Aplicaciones.
-4. **Privacidad por diseño.** Solo sale texto ya leído, nunca metadatos del libro. Hay consentimiento antes de
-   la primera petición, no hay servidor de StoryBack ni telemetría, y los logs enmascaran la clave
-   (`AIza…xyz9`) y no guardan el texto. La clave va en cabecera, nunca en la URL.
-5. **IA a elección del usuario.** Gemini u OpenAI-compatible, con servidores locales posibles. Sin pantalla de
-   ajustes: escribir una clave con el teclado del e-ink es incómodo, así que todo está en un `config.txt`.
-6. **Defensa frente a texto hostil.** Las instrucciones dentro del libro se tratan como parte de la historia, y
-   el EPUB se valida (rutas `..` rechazadas contra *zip-slip*; límites de 32 MiB por entrada, 16 MiB de salida
-   y profundidad XML 256).
-7. **XHTML estricto.** Un capítulo mal formado hace fallar la extracción en lugar de adivinar. Es más seguro,
-   aunque puede rechazar algún EPUB real.
-8. **Sin DRM.** Los EPUB con `rights.xml` o cifrado distinto de la ofuscación de fuentes devuelven `DRM`.
-9. **Código testeable.** Lógica pura en C99, sin InkView, con transporte y reloj inyectables. La suite incluye
-   una prueba anti-spoiler: para cada offset, la salida es prefijo exacto del texto y nunca contiene lo
-   posterior.
+1. **Reliability before coverage.** If the position cannot be verified, no recap is generated. A recap with
+   spoilers is worse than none.
+2. **CFI, not percentage.** `cpage/npage` change with the font and layout; the CFI does not. Percentages are only
+   displayed. The reader's CFI marks the start of the visible page, so the text ends at the end of the previous
+   page: conservative and accepted.
+3. **Do not touch the firmware.** A copy of the DB is read and neither `extensions.cfg` nor the reader is
+   modified. The app is independent and is opened from the Applications menu.
+4. **Privacy by design.** Only text already read leaves the device, never book metadata. There is consent before
+   the first request, no StoryBack server and no telemetry, and the logs mask the key (`AIza…xyz9`) and do not
+   store the text. The key goes in a header, never in the URL.
+5. **AI of the user's choice.** Gemini or OpenAI-compatible, with local servers possible. No settings screen:
+   typing a key with the e-ink keyboard is awkward, so everything lives in a `config.txt`.
+6. **Defense against hostile text.** Instructions inside the book are treated as part of the story, and the EPUB
+   is validated (`..` paths rejected against *zip-slip*; limits of 32 MiB per entry, 16 MiB of output and XML
+   depth 256).
+7. **Strict XHTML.** A malformed chapter makes the extraction fail instead of guessing. It is safer, although it
+   may reject some real EPUBs.
+8. **No DRM.** EPUBs with `rights.xml` or encryption other than font obfuscation return `DRM`.
+9. **Testable code.** Pure C99 logic, without InkView, with injectable transport and clock. The suite includes an
+   anti-spoiler test: for every offset, the output is an exact prefix of the text and never contains what comes
+   after.
 
-## 5. Limitaciones conocidas
+## 5. Known limitations
 
-- La posición es la que el lector **ha persistido**. Si abres StoryBack con el libro aún abierto o suspendido,
-  puede ir por detrás (menos texto, nunca más).
-- Si saltaste hacia delante (índice) y volviste atrás sin que se persista, la posición guardada sería la del
-  salto. No está tratado.
-- El esquema de `explorer-3.db` no está documentado oficialmente y puede cambiar con el firmware; los errores
-  de esquema se muestran como tales.
-- La caché depende de tamaño y mtime del EPUB; una sustitución idéntica en ambos no se detectaría.
-- La generación bloquea la interfaz hasta `timeout` × `attempts`: no hay cancelación.
-- Solo se ha probado en el PocketBook Verse Pro Color (B300), firmware 6.8.
+- The position is the one the reader **has persisted**. If you open StoryBack while the book is still open or
+  suspended, it may lag behind (less text, never more).
+- If you jumped forward (table of contents) and went back without it being persisted, the saved position would be
+  the jump's. This is not handled.
+- The `explorer-3.db` schema is not officially documented and may change with the firmware; schema errors are
+  shown as such.
+- The cache depends on the EPUB's size and mtime; a replacement identical in both would not be detected.
+- Generation blocks the interface for up to `timeout` × `attempts`: there is no cancellation.
+- It has only been tested on the PocketBook Verse Pro Color (B300), firmware 6.8.
 
-## 6. Compilar y probar
+## 6. Build and test
 
-Los pasos de compilación, la preparación del SDK B300 y las pruebas de PC están en [BUILD.md](BUILD.md).
+The build steps, the B300 SDK setup and the PC tests are in [BUILD.md](BUILD.md).

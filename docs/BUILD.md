@@ -1,47 +1,47 @@
-# StoryBack (antes PocketBook Recap) - Build (Fase 1.1)
+﻿# StoryBack (formerly PocketBook Recap) - Build (Phase 1.1)
 
-Fecha: 2026-11-24
-Objetivo: compilar un prototipo nativo InkView para PocketBook Verse Pro Color B300.
+Date: 2026-11-24
+Goal: build a native InkView prototype for the PocketBook Verse Pro Color B300.
 
-## 1) SDK y toolchain elegidos
+## 1) Chosen SDK and toolchain
 
-- UI nativa: InkView (C)
+- Native UI: InkView (C)
 - Build system: CMake
-- SDK: PocketBook oficial `SDK-B300-6.8.7z`
-- Toolchain CMake del SDK: `share/cmake/arm_conf.cmake`
-- Compilador del SDK: `arm_conf.cmake` fija `arm-obreey-linux-gnueabi-clang` (Clang 7.0.0, comprobado en Fase 1.2). El SDK tambien incluye GCC 6.3.0, pero CMake no lo usa. El script `tools/build.sh` imprime la version de GCC (no la del compilador realmente usado).
-- Arquitectura/ABI esperados: ARM 32-bit y GNU EABI por el triplet del compilador; softfp segun la referencia del ecosistema. Se debe confirmar en los atributos ELF del resultado.
-- InkView: usar header y `libinkview` del SDK B300 6.8. Su SONAME/version exactos no se inspeccionaron porque el SDK no esta instalado aqui.
-- Bibliotecas usadas por este prototipo: `inkview`, `freetype`, `pthread`, `m` y `dl`.
+- SDK: official PocketBook `SDK-B300-6.8.7z`
+- SDK CMake toolchain: `share/cmake/arm_conf.cmake`
+- SDK compiler: `arm_conf.cmake` sets `arm-obreey-linux-gnueabi-clang` (Clang 7.0.0, verified in Phase 1.2). The SDK also includes GCC 6.3.0, but CMake does not use it. The `tools/build.sh` script prints the GCC version (not that of the compiler actually used).
+- Expected architecture/ABI: 32-bit ARM and GNU EABI per the compiler triplet; softfp per the ecosystem reference. It must be confirmed in the ELF attributes of the result.
+- InkView: use the header and `libinkview` from the B300 6.8 SDK. Its exact SONAME/version were not inspected because the SDK is not installed here.
+- Libraries used by this prototype: `inkview`, `freetype`, `pthread`, `m` and `dl`.
 
-Motivo:
-- El proyecto RSVP para Verse Pro Color descarga el SDK B300 6.8 oficial y usa este mismo archivo de toolchain.
-- El release oficial separa SDK-B300 y SDK-B288. Para esta compilacion se usa B300; no se asume compatibilidad por compartir fabricante o familia de dispositivo.
-- El builder `pocketbook-sdk-qt6` no se usa: no es evidencia de compatibilidad especifica para el B300.
-- No se reutiliza el Dockerfile de RSVP: su licencia no esta confirmada y contiene descargas HTTP de paquetes binarios legacy.
+Rationale:
+- The RSVP project for Verse Pro Color downloads the official B300 6.8 SDK and uses this same toolchain file.
+- The official release separates SDK-B300 and SDK-B288. B300 is used for this build; compatibility is not assumed just because of a shared manufacturer or device family.
+- The `pocketbook-sdk-qt6` builder is not used: it is not evidence of B300-specific compatibility.
+- The RSVP Dockerfile is not reused: its license is not confirmed and it contains HTTP downloads of legacy binary packages.
 
-El SDK se distribuye fuera del repositorio. La pagina publica del SDK no muestra una licencia del paquete; no se debe incluir ni redistribuir el archivo descargado.
+The SDK is distributed outside the repository. The SDK's public page does not show a package license; the downloaded archive must not be included or redistributed.
 
-## 2) Requisitos del entorno
+## 2) Environment requirements
 
-Ejecutar en Linux o WSL2 con una distribucion Linux. Git Bash sobre Windows no puede ejecutar los binarios Linux del toolchain.
+Run on Linux or WSL2 with a Linux distribution. Git Bash on Windows cannot run the toolchain's Linux binaries.
 
-Requisitos:
-- CMake 3.21 o posterior
+Requirements:
+- CMake 3.21 or later
 - `make`
 - `binutils` (`readelf`)
-- El SDK PocketBook B300 6.8 extraido localmente
-- `curl` y `7z` para descargar y extraer el archivo
+- The PocketBook B300 6.8 SDK extracted locally
+- `curl` and `7z` to download and extract the archive
 
-## 3) Obtener el SDK oficial B300
+## 3) Get the official B300 SDK
 
-Descargar exclusivamente el archivo B300 desde el release oficial de PocketBook:
+Download only the B300 archive from the official PocketBook release:
 
 ```text
 https://github.com/pocketbook/SDK_6.3.0/releases/download/6.8/SDK-B300-6.8.7z
 ```
 
-El release indica que el SDK compila para firmware 6.8 o posterior; no se ha comprobado la version de firmware del dispositivo fisico. En Linux/WSL2, se puede descargar y extraer asi:
+The release states that the SDK builds for firmware 6.8 or later; the firmware version of the physical device has not been checked. On Linux/WSL2, it can be downloaded and extracted like this:
 
 ```bash
 SDK_DIR="$HOME/.local/opt/pocketbook-sdk-b300-6.8"
@@ -52,13 +52,13 @@ curl -fL \
 7z x "$HOME/SDK-B300-6.8.7z" -o"$SDK_DIR"
 ```
 
-AVISO (comprobado en Fase 1.2): `7z` de Ubuntu 24.04 (p7zip 16.02) descarta los enlaces simbolicos del sysroot (`libm.so`, `libdl.so`...) y el enlace falla. Usar el 7-Zip oficial (`7zz`, https://www.7-zip.org/a/7z2301-linux-x64.tar.xz) con `7zz x -snl -snld -y SDK-B300-6.8.7z`. Quedan 16 enlaces de `etc/fonts/conf.d` ignorados (rutas absolutas a `/usr/share/fontconfig`), irrelevantes para compilar. Ver seccion 8.
+WARNING (verified in Phase 1.2): Ubuntu 24.04's `7z` (p7zip 16.02) drops the sysroot's symbolic links (`libm.so`, `libdl.so`...) and linking fails. Use the official 7-Zip (`7zz`, https://www.7-zip.org/a/7z2301-linux-x64.tar.xz) with `7zz x -snl -snld -y SDK-B300-6.8.7z`. 16 links in `etc/fonts/conf.d` are left ignored (absolute paths to `/usr/share/fontconfig`), irrelevant for building. See section 8.
 
-Si el archivo crea un subdirectorio `SDK-B300`, usar esa carpeta como raiz. `POCKETBOOK_SDK_DIR` debe apuntar a la carpeta que contiene `share/cmake/arm_conf.cmake` y `usr/bin/arm-obreey-linux-gnueabi-gcc`.
+If the archive creates an `SDK-B300` subdirectory, use that folder as the root. `POCKETBOOK_SDK_DIR` must point to the folder containing `share/cmake/arm_conf.cmake` and `usr/bin/arm-obreey-linux-gnueabi-gcc`.
 
-No se clona el SDK dentro de `third_party` ni se descarga automáticamente desde el script de build.
+The SDK is not cloned into `third_party` nor downloaded automatically by the build script.
 
-## 4) Compilar
+## 4) Build
 
 ```bash
 export POCKETBOOK_SDK_DIR="$HOME/.local/opt/pocketbook-sdk-b300-6.8"
@@ -66,7 +66,7 @@ chmod +x tools/build.sh
 ./tools/build.sh
 ```
 
-Configuracion CMake equivalente:
+Equivalent CMake configuration:
 
 ```bash
 SDK_BASE="$POCKETBOOK_SDK_DIR" cmake -S . -B build/cmake-b300-6.8 \
@@ -76,83 +76,83 @@ SDK_BASE="$POCKETBOOK_SDK_DIR" cmake -S . -B build/cmake-b300-6.8 \
 cmake --build build/cmake-b300-6.8 --parallel 2
 ```
 
-El script imprime la version del compilador, valida que el resultado sea ELF32/ARM y rechaza el atributo hard-float. Tambien lista atributos ELF y dependencias dinamicas, y comprueba que InkView aparezca entre ellas.
+The script prints the compiler version, validates that the result is ELF32/ARM and rejects the hard-float attribute. It also lists ELF attributes and dynamic dependencies, and checks that InkView appears among them.
 
-Salida esperada: `build/StoryBack.app`. La compilacion no demuestra por si sola funcionamiento en el B300.
+Expected output: `build/StoryBack.app`. The build alone does not prove it works on the B300.
 
-## 5) Instalacion en PocketBook B300 (manual, sin instalador)
+## 5) Installation on the PocketBook B300 (manual, no installer)
 
-1. Conectar el PocketBook por USB.
-2. Montar almacenamiento interno (`/mnt/ext1` en dispositivo).
-3. Copiar `build/StoryBack.app` a la carpeta `applications` del dispositivo.
-4. Expulsar de forma segura.
+1. Connect the PocketBook over USB.
+2. Mount the internal storage (`/mnt/ext1` on the device).
+3. Copy `build/StoryBack.app` to the device's `applications` folder.
+4. Eject safely.
 
-No se modifica:
+The following are not modified:
 - `extensions.cfg`
-- asociaciones de formato
-- lector original
+- format associations
+- the original reader
 
-## 6) Ejecucion
+## 6) Running
 
-1. Abrir el menu de aplicaciones del PocketBook.
-2. Ejecutar `StoryBack`.
-3. Se abre la lista "Lecturas en curso". El flujo completo esta en `docs/ARCHITECTURE.md` (§1).
+1. Open the PocketBook's applications menu.
+2. Run `StoryBack`.
+3. The "Books in progress" list opens. The full flow is in `docs/ARCHITECTURE.md` (§1).
 
-(La pantalla de prueba "Prototipo inicial" de la Fase 1 ya no existe.)
+(The Phase 1 "Initial prototype" test screen no longer exists.)
 
-## 7) Notas de compatibilidad
+## 7) Compatibility notes
 
-- La seleccion del SDK B300 6.8 esta respaldada por el flujo de build publicado para RSVP Reader B300; PocketBook Recap aun necesita compilarse y probarse.
-- El ABI esperado es ARM softfp. Revisar la salida `readelf` generada por el script antes de instalar.
-- El binario debe validarse en hardware fisico (pantalla, input tactil, teclas, cierre).
-- Si el launcher no detecta la app, revisar extension `.app`, permisos y ruta de copia.
-- No usar el payload B288 para sustituir el B300.
+- The choice of the B300 6.8 SDK is backed by the published build flow for RSVP Reader B300; PocketBook Recap still needs to be built and tested.
+- The expected ABI is ARM softfp. Check the `readelf` output generated by the script before installing.
+- The binary must be validated on physical hardware (screen, touch input, keys, closing).
+- If the launcher does not detect the app, check the `.app` extension, permissions and copy path.
+- Do not use the B288 payload to replace the B300.
 
-## 8) Resultados reales de la compilacion (Fase 1.2, 2026-11-24)
+## 8) Actual build results (Phase 1.2, 2026-11-24)
 
-### Entorno
-- Host: Windows + WSL2, Ubuntu 24.04.5 LTS (`Ubuntu-24.04`), usuario no root.
-- Herramientas del host: CMake 3.28.3, GNU Make (gmake), binutils/`readelf` de Ubuntu 24.04.
-- SDK: `SDK-B300-6.8.7z` oficial (release `6.8` de `pocketbook/SDK_6.3.0`; 566636076 bytes; SHA-256 `7c4062ff329bfbbb7d74fea5eeadf5a55f477aa6b2260d38f068b875357b5ee8`). No se uso B288.
-- Ruta del SDK: `~/.local/opt/pocketbook-sdk-b300-6.8`. Estructura verificada: `share/cmake/arm_conf.cmake`, `usr/bin/arm-obreey-linux-gnueabi-{gcc,clang}`, sysroot `usr/arm-obreey-linux-gnueabi/sysroot`, `sysroot/usr/local/include/inkview.h`, `sysroot/usr/local/lib/libinkview.so`, `sysroot/usr/lib/libfreetype.so.6`. Coincide con las rutas de `CMakeLists.txt`.
-- Compilador realmente usado: Clang 7.0.0, target `arm-obreey-linux-gnueabi` (el que fija `arm_conf.cmake`). Flags del SDK en Release: `-march=armv7-a -mtune=cortex-a8 -mfpu=neon -mfloat-abi=softfp -fsigned-char`. GCC del SDK: 6.3.0 (Buildroot 2017.05), no usado por CMake.
+### Environment
+- Host: Windows + WSL2, Ubuntu 24.04.5 LTS (`Ubuntu-24.04`), non-root user.
+- Host tools: CMake 3.28.3, GNU Make (gmake), Ubuntu 24.04 binutils/`readelf`.
+- SDK: official `SDK-B300-6.8.7z` (release `6.8` of `pocketbook/SDK_6.3.0`; 566636076 bytes; SHA-256 `7c4062ff329bfbbb7d74fea5eeadf5a55f477aa6b2260d38f068b875357b5ee8`). B288 was not used.
+- SDK path: `~/.local/opt/pocketbook-sdk-b300-6.8`. Verified structure: `share/cmake/arm_conf.cmake`, `usr/bin/arm-obreey-linux-gnueabi-{gcc,clang}`, sysroot `usr/arm-obreey-linux-gnueabi/sysroot`, `sysroot/usr/local/include/inkview.h`, `sysroot/usr/local/lib/libinkview.so`, `sysroot/usr/lib/libfreetype.so.6`. Matches the paths in `CMakeLists.txt`.
+- Compiler actually used: Clang 7.0.0, target `arm-obreey-linux-gnueabi` (the one set by `arm_conf.cmake`). SDK flags in Release: `-march=armv7-a -mtune=cortex-a8 -mfpu=neon -mfloat-abi=softfp -fsigned-char`. SDK GCC: 6.3.0 (Buildroot 2017.05), not used by CMake.
 
-### Preparacion necesaria (no incluida en el SDK)
+### Required preparation (not included in the SDK)
 1. `sudo apt install build-essential cmake make binutils git curl unzip libc6-i386 p7zip-full`.
-2. `arm_conf.cmake` tiene rutas fijas `/BUILD/SDK-B300-6.8`: `sudo mkdir -p /BUILD && sudo ln -sfn ~/.local/opt/pocketbook-sdk-b300-6.8 /BUILD/SDK-B300-6.8`.
-3. El clang x86-64 del SDK requiere `libtinfo.so.5`, que Ubuntu 24.04 no trae (solo la 6; un enlace simbolico a la 6 falla por versionado de simbolos). Se extrajo `libtinfo5_6.3-2ubuntu0.3_amd64.deb` (archivo oficial de Ubuntu) con `dpkg-deb -x` y se copio `libtinfo.so.5*` a `<SDK>/usr/lib/` (sin instalar nada en el sistema). `tools/build.sh` ya exporta `LD_LIBRARY_PATH=<SDK>/usr/lib`. Ese cambio es local a la copia del SDK, no esta en este repositorio.
-4. Extraccion con `7zz -snl -snld` (ver seccion 3).
+2. `arm_conf.cmake` has fixed paths `/BUILD/SDK-B300-6.8`: `sudo mkdir -p /BUILD && sudo ln -sfn ~/.local/opt/pocketbook-sdk-b300-6.8 /BUILD/SDK-B300-6.8`.
+3. The SDK's x86-64 clang requires `libtinfo.so.5`, which Ubuntu 24.04 does not ship (only version 6; a symbolic link to 6 fails because of symbol versioning). `libtinfo5_6.3-2ubuntu0.3_amd64.deb` (official Ubuntu archive) was extracted with `dpkg-deb -x` and `libtinfo.so.5*` was copied to `<SDK>/usr/lib/` (nothing installed on the system). `tools/build.sh` already exports `LD_LIBRARY_PATH=<SDK>/usr/lib`. That change is local to the SDK copy, not in this repository.
+4. Extraction with `7zz -snl -snld` (see section 3).
 
-### Compilacion
-Comando: `bash tools/build.sh` (sin modificar el script ni `CMakeLists.txt`). Resultado: OK, 2 ficheros C compilados, sin errores ni avisos de compilador. Avisos de `gmake` "Clock skew" por compilar sobre `/mnt/c` (NTFS); no afectan al resultado.
+### Build
+Command: `bash tools/build.sh` (without modifying the script or `CMakeLists.txt`). Result: OK, 2 C files compiled, no compiler errors or warnings. `gmake` "Clock skew" warnings from building on `/mnt/c` (NTFS); they do not affect the result.
 
-Binario: `build/PocketBookRecap.app`, 5628 bytes, SHA-256 `34ce001edf682ecd54b380852de77b7b1c0d2af813095eff981b875f57fcc987`.
+Binary: `build/PocketBookRecap.app`, 5628 bytes, SHA-256 `34ce001edf682ecd54b380852de77b7b1c0d2af813095eff981b875f57fcc987`.
 
-### Verificacion con `readelf`
-- Clase: ELF32, little endian, tipo EXEC.
+### Verification with `readelf`
+- Class: ELF32, little endian, type EXEC.
 - Machine: ARM. Flags `0x5000200`, Version5 EABI, soft-float ABI.
-- Atributos: Cortex-A8, arch v7, Thumb-2, `Tag_FP_arch: VFPv3`, NEONv1. No aparece `Tag_ABI_VFP_args` (no hay convencion hard-float); coherente con `-mfloat-abi=softfp`.
-- Interprete: `/lib/ld-linux.so.3`.
+- Attributes: Cortex-A8, arch v7, Thumb-2, `Tag_FP_arch: VFPv3`, NEONv1. `Tag_ABI_VFP_args` does not appear (no hard-float convention); consistent with `-mfloat-abi=softfp`.
+- Interpreter: `/lib/ld-linux.so.3`.
 - NEEDED: `libinkview.so`, `libfreetype.so.6`, `libpthread.so.0`, `libm.so.6`, `libdl.so.2`, `libc.so.6`.
-- Version de simbolos requerida de glibc: `GLIBC_2.4`.
-- Simbolos InkView importados: `InkViewMain`, `ClearScreen`, `DrawRect`, `FillArea`, `DrawTextRect`, `OpenFont`, `CloseFont`, `SetFont`, `iv_get_default_font`, `FullUpdate`, `CloseApp`, `ScreenWidth`, `ScreenHeight`, `PanelHeight`.
-- RPATH embebido: `/BUILD/SDK-B300-6.8/.../sysroot/usr/local/lib:/home/clara/.local/opt/.../sysroot/usr/local/lib`. Son rutas del host de compilacion; no existen en el dispositivo y no afectan a la resolucion de `libinkview.so` alli.
+- Required glibc symbol version: `GLIBC_2.4`.
+- Imported InkView symbols: `InkViewMain`, `ClearScreen`, `DrawRect`, `FillArea`, `DrawTextRect`, `OpenFont`, `CloseFont`, `SetFont`, `iv_get_default_font`, `FullUpdate`, `CloseApp`, `ScreenWidth`, `ScreenHeight`, `PanelHeight`.
+- Embedded RPATH: `/BUILD/SDK-B300-6.8/.../sysroot/usr/local/lib:/home/clara/.local/opt/.../sysroot/usr/local/lib`. These are build-host paths; they do not exist on the device and do not affect how `libinkview.so` is resolved there.
 
-### Pendiente / no verificado
-- Prueba manual del usuario en el B300 fisico (2026-11-24): la app se abre, muestra la pantalla de prueba y, segun el usuario, "funciona todo" (cierre y resto de interaccion basica). No se registraron resultados individuales por prueba T1-T6; suspension/reanudacion no confirmada explicitamente.
-- El script no comprueba el SONAME ni la version de `libinkview.so` del firmware del dispositivo.
-- Ejecucion, pantalla, tactil, teclas y cierre en el B300 fisico. Esta compilacion no demuestra compatibilidad con el dispositivo.
-- Nada se ha instalado en el PocketBook ni se ha tocado `extensions.cfg`.
+### Pending / not verified
+- Manual test by the user on the physical B300 (2026-11-24): the app opens, shows the test screen and, according to the user, "everything works" (closing and the rest of the basic interaction). Individual results for tests T1-T6 were not recorded; suspend/resume was not explicitly confirmed.
+- The script does not check the SONAME or version of the device firmware's `libinkview.so`.
+- Execution, screen, touch, keys and closing on the physical B300. This build does not prove compatibility with the device.
+- Nothing has been installed on the PocketBook and `extensions.cfg` has not been touched.
 
-## Pruebas en PC (host)
+## PC (host) tests
 
-Ejecutar en WSL: `bash tools/test-epub.sh` (compila en `build/tests-epub` y ejecuta ctest: `epub`, `epub_probe`, `ai` y, si hay SQLite, `recap`). Ver `docs/ARCHITECTURE.md` (§2).
+Run in WSL: `bash tools/test-epub.sh` (builds in `build/tests-epub` and runs ctest: `epub`, `epub_probe`, `ai` and, if SQLite is available, `recap`). See `docs/ARCHITECTURE.md` (§2).
 
-Las bibliotecas (`pbr_epub`, `pbr_ai`, `pbr_recap_core`) se definen una sola vez en `cmake/pbr_libs.cmake` y las usan tanto `CMakeLists.txt` (ARM) como `tests/epub/CMakeLists.txt` (PC).
+The libraries (`pbr_epub`, `pbr_ai`, `pbr_recap_core`) are defined only once in `cmake/pbr_libs.cmake` and are used by both `CMakeLists.txt` (ARM) and `tests/epub/CMakeLists.txt` (PC).
 
-Test `recap` sin `libsqlite3-dev`: copiar solo `sqlite3.h` del SDK a una carpeta aparte y pasar
-`-DSQLite3_INCLUDE_DIR=<esa carpeta> -DSQLite3_LIBRARY=/usr/lib/x86_64-linux-gnu/libsqlite3.so.0`.
-No apuntar `SQLite3_INCLUDE_DIR` al `usr/include` del sysroot ARM: arrastra las cabeceras de libc de ARM
-(p. ej. `struct stat` de 32 bits) y el test de guardado falla en PC aunque el codigo sea correcto.
+`recap` test without `libsqlite3-dev`: copy only `sqlite3.h` from the SDK to a separate folder and pass
+`-DSQLite3_INCLUDE_DIR=<that folder> -DSQLite3_LIBRARY=/usr/lib/x86_64-linux-gnu/libsqlite3.so.0`.
+Do not point `SQLite3_INCLUDE_DIR` at the ARM sysroot's `usr/include`: it pulls in the ARM libc headers
+(e.g. the 32-bit `struct stat`) and the save test fails on PC even though the code is correct.
 
-`tools/build.sh` solo compila la app (`build/StoryBack.app`). La app de prueba `PocketBookRecapProbe.app` y el `epub_probe` ARM de las Fases 3.2/3.3 se eliminaron (2026-11-25): "Detalles técnicos" de la app cubre esa prueba. `epub_probe` sigue existiendo como herramienta de PC.
+`tools/build.sh` only builds the app (`build/StoryBack.app`). The test app `PocketBookRecapProbe.app` and the ARM `epub_probe` from Phases 3.2/3.3 were removed (2026-11-25): the app's "Technical details" screen covers that test. `epub_probe` still exists as a PC tool.
