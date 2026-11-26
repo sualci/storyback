@@ -66,7 +66,7 @@ static const char *book_title(const PbrBookPosition *b)
 
 static const char *book_author(const PbrBookPosition *b)
 {
-    return b->author[0] ? b->author : "Unknown author";
+    return b->author[0] ? b->author : pbr_tr(PBR_S_UNKNOWN_AUTHOR);
 }
 
 static ibitmap *make_icon(const unsigned char *pixels)
@@ -252,7 +252,7 @@ static void load_list(recap_screen *s)
     size_t count = 0;
     PbrPosStatus ps;
 
-    recap_busy(s, "Looking for your books...");
+    recap_busy(s, pbr_tr(PBR_S_BUSY_LOOKING));
     free_thumbs(s);
     memset(s->books, 0, sizeof s->books);
     ps = pbr_position_recent(RECAP_FIRMWARE_DB, RECAP_TMP_DIR, s->books, RECAP_MAX_BOOKS, &count);
@@ -262,11 +262,10 @@ static void load_list(recap_screen *s)
     s->list_error[0] = 0;
     if (ps != PBR_POS_OK)
         snprintf(s->list_error, sizeof s->list_error,
-                 "The reader's library could not be read (%s). Tap the refresh button to try again.",
-                 pbr_position_status_string(ps));
+                 pbr_tr(PBR_S_LIBRARY_ERROR), pbr_position_status_string(ps));
     recap_refresh_saved_flags(s);
     if (s->book_count) {
-        recap_busy(s, "Loading covers...");
+        recap_busy(s, pbr_tr(PBR_S_BUSY_COVERS));
         load_thumbs_for_page(s);
     }
     s->busy = NULL;
@@ -277,14 +276,12 @@ static void draw_list(recap_screen *s)
     int i, y = s->list_top, first, pages = list_pages(s), pad = (s->row_h - ROW_H) / 2;
     char line[96];
 
-    draw_title_row(s, "In progress", 0, 1);
+    draw_title_row(s, pbr_tr(PBR_S_TITLE_LIST), 0, 1);
     FillArea(MARGIN, y - 8, s->screen_w - 2 * MARGIN, 1, DGRAY);
     if (s->book_count == 0) {
         SetFont(s->body_font, BLACK);
         DrawTextRect(MARGIN + 20, y + 80, s->screen_w - 2 * MARGIN - 40, 500,
-                     s->list_error[0] ? s->list_error
-                                      : "No books in progress.\n\nOpen an EPUB book and read a few pages. "
-                                        "Then come back here and tap the refresh button.",
+                     s->list_error[0] ? s->list_error : pbr_tr(PBR_S_LIST_EMPTY),
                      ALIGN_CENTER | VALIGN_TOP);
     }
     first = s->list_page * s->rows_per_page;
@@ -311,7 +308,7 @@ static void draw_list(recap_screen *s)
         }
         if (s->saved[i]) {
             SetFont(s->small_font, BLACK);
-            DrawTextRect(tx, y + 184, tw, 34, "Recap saved", ALIGN_LEFT | VALIGN_TOP);
+            DrawTextRect(tx, y + 184, tw, 34, pbr_tr(PBR_S_RECAP_SAVED), ALIGN_LEFT | VALIGN_TOP);
         }
         y = top;
         FillArea(MARGIN, y + s->row_h - 2, s->screen_w - 2 * MARGIN, 1, LGRAY);
@@ -321,9 +318,10 @@ static void draw_list(recap_screen *s)
     FillArea(MARGIN, s->footer_prev.y - 6, s->screen_w - 2 * MARGIN, 1, DGRAY);
     if (s->book_count > 0) {
         if (pages > 1)
-            snprintf(line, sizeof line, "Page %d of %d  -  %d books", s->list_page + 1, pages, s->book_count);
+            snprintf(line, sizeof line, pbr_tr(PBR_S_LIST_PAGE_BOOKS), s->list_page + 1, pages, s->book_count);
         else
-            snprintf(line, sizeof line, s->book_count == 1 ? "1 book" : "%d books", s->book_count);
+            snprintf(line, sizeof line, pbr_tr(s->book_count == 1 ? PBR_S_BOOKS_ONE : PBR_S_BOOKS_MANY),
+                     s->book_count);
         draw_pager(s, s->list_page, pages, line, 1);
     }
 }
@@ -373,18 +371,18 @@ static void draw_strip(recap_screen *s, const PbrBookPosition *b)
         SetFont(s->body_font, BLACK);
         DrawTextRect(tx + bar_w + 14, y, 110, 32, line, ALIGN_LEFT | VALIGN_MIDDLE);
         y += 40;
-        snprintf(line, sizeof line, "Page %ld of %ld", b->cpage + 1, b->npage);
+        snprintf(line, sizeof line, pbr_tr(PBR_S_STRIP_PAGE), b->cpage + 1, b->npage);
         SetFont(s->small_font, BLACK);
         DrawTextRect(tx, y, tw, 32, line, ALIGN_LEFT | VALIGN_TOP);
         y += 34;
     }
     date_string(b->opentime, date, sizeof date);
     if (date[0]) {
-        snprintf(line, sizeof line, "Last read: %s", date);
+        snprintf(line, sizeof line, pbr_tr(PBR_S_LAST_READ), date);
         SetFont(s->small_font, DGRAY);
         DrawTextRect(tx, y, s->details_button.x - tx - 8, 32, line, ALIGN_LEFT | VALIGN_TOP | DOTS);
     }
-    draw_button(&s->details_button, s->small_font, "Details", 0);
+    draw_button(&s->details_button, s->small_font, pbr_tr(PBR_S_BTN_DETAILS), 0);
 }
 
 static void draw_recap_ready(recap_screen *s, const PbrBookPosition *b)
@@ -393,8 +391,8 @@ static void draw_recap_ready(recap_screen *s, const PbrBookPosition *b)
     char line[96], date[32];
     recap_page nxt;
 
-    if (b->npage > 0) snprintf(line, sizeof line, "Recap up to page %ld", b->cpage + 1);
-    else snprintf(line, sizeof line, "Recap up to your position");
+    if (b->npage > 0) snprintf(line, sizeof line, pbr_tr(PBR_S_RECAP_UP_TO_PAGE), b->cpage + 1);
+    else snprintf(line, sizeof line, "%s", pbr_tr(PBR_S_RECAP_UP_TO_POS));
     SetFont(s->heading_font, BLACK);
     DrawTextRect(t->x, t->y, t->w - 240, t->h, line, ALIGN_LEFT | VALIGN_MIDDLE | DOTS);
     date_string(s->saved_created, date, sizeof date);
@@ -404,7 +402,7 @@ static void draw_recap_ready(recap_screen *s, const PbrBookPosition *b)
     }
     FillArea(t->x, t->y + t->h + 4, t->w, 1, DGRAY);
     recap_layout_page(s, s->pages[s->page], &nxt);
-    snprintf(line, sizeof line, "Page %d of %d", s->page + 1, s->page_count);
+    snprintf(line, sizeof line, pbr_tr(PBR_S_PAGE_OF), s->page + 1, s->page_count);
     draw_pager(s, s->page, s->page_count, line, 0);
 }
 
@@ -429,26 +427,22 @@ static void draw_recap_prompt(recap_screen *s)
             SetFont(s->small_font, DGRAY);
             DrawTextRect(x, y, w, s->primary_button.y - 20 - y, s->error_detail, flags | DOTS);
         }
-        draw_button(&s->primary_button, s->button_font, "Try again", 1);
+        draw_button(&s->primary_button, s->button_font, pbr_tr(PBR_S_BTN_TRY_AGAIN), 1);
         return;
     }
     SetFont(s->heading_font, BLACK);
-    DrawTextRect(x, y, w, 50, "No recap for this point yet", flags);
+    DrawTextRect(x, y, w, 50, pbr_tr(PBR_S_NO_RECAP_TITLE), flags);
     y += 76;
     SetFont(s->body_font, DGRAY);
-    DrawTextRect(x, y, w, s->primary_button.y - 30 - y,
-                 "StoryBack summarizes what you have read so far: the plot, the characters and "
-                 "where you left off, without spoilers.\n\nThe text you have read is sent to the AI "
-                 "service you set up in Menu > AI settings.",
-                 flags);
-    draw_button(&s->primary_button, s->button_font, "Create recap", 1);
+    DrawTextRect(x, y, w, s->primary_button.y - 30 - y, pbr_tr(PBR_S_NO_RECAP_BODY), flags);
+    draw_button(&s->primary_button, s->button_font, pbr_tr(PBR_S_BTN_CREATE_RECAP), 1);
 }
 
 static void draw_book(recap_screen *s)
 {
     const PbrBookPosition *b = recap_selected_book(s);
     if (!b) return;
-    draw_title_row(s, "Book", 1, 0);
+    draw_title_row(s, pbr_tr(PBR_S_TITLE_BOOK), 1, 0);
     draw_strip(s, b);
     if (s->state == RECAP_READY) draw_recap_ready(s, b);
     else draw_recap_prompt(s);
@@ -458,7 +452,7 @@ static void draw_book(recap_screen *s)
 
 static void draw_details(recap_screen *s)
 {
-    draw_title_row(s, "Technical details", 1, 0);
+    draw_title_row(s, pbr_tr(PBR_S_TITLE_DETAILS), 1, 0);
     SetFont(s->small_font, BLACK);
     DrawTextRect(MARGIN, s->list_top, s->screen_w - 2 * MARGIN, s->footer_prev.y - 20 - s->list_top, s->text,
                  ALIGN_LEFT | VALIGN_TOP);
@@ -549,6 +543,7 @@ void recap_screen_init(recap_screen *s)
 
     pbr_http_curl_global_init();
     recap_migrate_legacy_data();
+    pbr_i18n_init(RECAP_CONFIG_FILE, RECAP_FIRMWARE_CONFIG);
     recap_register_launcher();
     /* A previous launch may already have verified the same position. */
     pbr_recap_session_load(&s->session, RECAP_CACHE_FILE);
@@ -634,7 +629,7 @@ int recap_screen_pointer_up(recap_screen *s, int x, int y)
             if (in_rect(&s->footer_next, x, y)) return page_move(s, 1);
             row = list_row_at(s, y);
             if (row < 0) return 0;
-            recap_busy(s, "Opening...");
+            recap_busy(s, pbr_tr(PBR_S_BUSY_OPENING));
             open_book(s, row);
             recap_finish(s);
             return 1;

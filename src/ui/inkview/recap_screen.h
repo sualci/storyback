@@ -25,6 +25,8 @@
 #define RECAP_FIRMWARE_DB "/mnt/ext1/system/explorer-3/explorer-3.db"
 #define RECAP_TMP_DIR "/tmp"
 #define RECAP_DATA_DIR "/mnt/ext1/system/storyback"
+/* The reader's own settings; its `language=` line picks the app language by default. */
+#define RECAP_FIRMWARE_CONFIG "/mnt/ext1/system/config/global.cfg"
 /* Data folder of the versions named "PocketBook Recap"; moved to RECAP_DATA_DIR
  * on the first start (see recap_migrate_legacy_data). */
 #define RECAP_LEGACY_DATA_DIR "/mnt/ext1/system/pbrecap"

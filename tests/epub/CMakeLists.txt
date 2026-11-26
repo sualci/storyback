@@ -45,6 +45,11 @@ add_executable(test_ai test_ai.c)
 target_link_libraries(test_ai PRIVATE pbr_ai)
 add_test(NAME ai COMMAND test_ai ${CMAKE_CURRENT_BINARY_DIR})
 
+# English/Spanish texts and language selection.
+add_executable(test_i18n test_i18n.c)
+target_link_libraries(test_i18n PRIVATE pbr_common)
+add_test(NAME i18n COMMAND test_i18n ${CMAKE_CURRENT_BINARY_DIR})
+
 # Launcher registration (view.json title/icon) on synthetic config files.
 add_executable(test_launcher test_launcher.c)
 target_compile_definitions(test_launcher PRIVATE _DEFAULT_SOURCE)

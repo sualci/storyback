@@ -52,31 +52,28 @@ static void delete_confirmed(int button)
     n = pbr_recap_store_clear(RECAP_STORE_DIR);
     recap_refresh_saved_flags(g_s);
     if (n < 0) {
-        warn("Saved recaps", "Some recaps could not be deleted.");
+        warn(pbr_tr(PBR_S_SAVED_RECAPS), pbr_tr(PBR_S_DELETE_FAILED));
         return;
     }
-    snprintf(msg, sizeof msg, n == 1 ? "1 recap deleted." : "%d recaps deleted.", n);
-    notify("Saved recaps", msg);
+    snprintf(msg, sizeof msg, pbr_tr(n == 1 ? PBR_S_DELETED_ONE : PBR_S_DELETED_MANY), n);
+    notify(pbr_tr(PBR_S_SAVED_RECAPS), msg);
 }
 
 static void main_selected(int index)
 {
-    static char about[400];
+    static char about[500], about_title[80]; /* Dialog() keeps the pointers */
     switch (index) {
-        case MENU_AI: recap_show_ai_help(g_s, "AI settings"); return;
+        case MENU_AI: recap_show_ai_help(g_s); return;
         case MENU_TEST: recap_test_connection(g_s); return;
         case MENU_DELETE:
-            Dialog(ICON_QUESTION, "Delete saved recaps",
-                   "Delete every saved recap from this reader to free space?\n\nYou can create them again "
-                   "at any time (that sends the text to your AI service again).",
-                   "Delete", "Cancel", delete_confirmed);
+            Dialog(ICON_QUESTION, pbr_tr(PBR_S_MENU_DELETE), pbr_tr(PBR_S_DELETE_BODY), pbr_tr(PBR_S_BTN_DELETE),
+                   pbr_tr(PBR_S_BTN_CANCEL), delete_confirmed);
             return;
         case MENU_ABOUT:
-            snprintf(about, sizeof about,
-                     "%s %s\n\nRecaps of the books you are reading, up to where you left off, "
-                     "without spoilers.\n\nBy %s\n%s\n(news and new versions)",
-                     STORYBACK_NAME, STORYBACK_VERSION, STORYBACK_AUTHOR, STORYBACK_URL);
-            Dialog(ICON_INFORMATION, "About " STORYBACK_NAME, about, "OK", NULL, redraw_now);
+            snprintf(about, sizeof about, pbr_tr(PBR_S_ABOUT_BODY), STORYBACK_NAME, STORYBACK_VERSION,
+                     STORYBACK_AUTHOR, STORYBACK_URL);
+            snprintf(about_title, sizeof about_title, pbr_tr(PBR_S_MENU_ABOUT), STORYBACK_NAME);
+            Dialog(ICON_INFORMATION, about_title, about, "OK", NULL, redraw_now);
             return;
         default: recap_redraw(g_s, 1); return;
     }
@@ -84,15 +81,21 @@ static void main_selected(int index)
 
 void recap_open_menu(recap_screen *s)
 {
+    static char about_label[80];
     static imenu menu[] = {
         {ITEM_HEADER, 0, (char *)STORYBACK_NAME, NULL},
-        {ITEM_ACTIVE, MENU_AI, (char *)"AI settings", NULL},
-        {ITEM_ACTIVE, MENU_TEST, (char *)"Test connection", NULL},
-        {ITEM_ACTIVE, MENU_DELETE, (char *)"Delete saved recaps", NULL},
+        {ITEM_ACTIVE, MENU_AI, NULL, NULL},
+        {ITEM_ACTIVE, MENU_TEST, NULL, NULL},
+        {ITEM_ACTIVE, MENU_DELETE, NULL, NULL},
         {ITEM_SEPARATOR, 0, NULL, NULL},
-        {ITEM_ACTIVE, MENU_ABOUT, (char *)"About " STORYBACK_NAME, NULL},
+        {ITEM_ACTIVE, MENU_ABOUT, about_label, NULL},
         {0, 0, NULL, NULL},
     };
+    /* Labels are filled in on every open, in the current language. */
+    snprintf(about_label, sizeof about_label, pbr_tr(PBR_S_MENU_ABOUT), STORYBACK_NAME);
+    menu[1].text = (char *)pbr_tr(PBR_S_MENU_AI);
+    menu[2].text = (char *)pbr_tr(PBR_S_MENU_TEST);
+    menu[3].text = (char *)pbr_tr(PBR_S_MENU_DELETE);
     g_s = s;
     open_menu_at_button(menu, main_selected);
 }

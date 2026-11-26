@@ -1,4 +1,4 @@
-# Privacy
+﻿# Privacy
 
 StoryBack runs entirely on your PocketBook. There is no StoryBack server, account, analytics or telemetry.
 
@@ -15,7 +15,7 @@ on your own network:
 - **Not sent**: the book title, author, file name or path, anything after your position, your reading
   statistics, or any other file from the reader.
 
-**Test connection** (in the menu) sends a request to the same server *without* your key and without any book
+**Test AI connection** (in the menu) sends a request to the same server *without* your key and without any book
 text, only to check that the connection works.
 
 The service processes the request under the terms that apply to your key or plan (for Gemini:

@@ -16,7 +16,7 @@ target_link_libraries(pbr_epub PUBLIC pbr_miniz)
 target_compile_options(pbr_epub PRIVATE ${PBR_WARNINGS})
 
 # Shared code with a .c file (the rest of src/common is header-only).
-add_library(pbr_common STATIC ${PBR_ROOT}/src/common/pbr_json.c)
+add_library(pbr_common STATIC ${PBR_ROOT}/src/common/pbr_json.c ${PBR_ROOT}/src/common/pbr_i18n.c)
 target_include_directories(pbr_common PUBLIC ${PBR_ROOT}/src)
 target_compile_options(pbr_common PRIVATE ${PBR_WARNINGS})
 
@@ -49,6 +49,6 @@ function(pbr_add_recap_core sqlite_include sqlite_lib)
     target_include_directories(pbr_recap_core SYSTEM PRIVATE ${sqlite_include})
   endif()
   target_compile_definitions(pbr_recap_core PRIVATE _DEFAULT_SOURCE)
-  target_link_libraries(pbr_recap_core PUBLIC pbr_epub ${sqlite_lib})
+  target_link_libraries(pbr_recap_core PUBLIC pbr_epub pbr_common ${sqlite_lib})
   target_compile_options(pbr_recap_core PRIVATE ${PBR_WARNINGS})
 endfunction()

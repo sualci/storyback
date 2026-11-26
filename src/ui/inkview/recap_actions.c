@@ -173,7 +173,7 @@ static int verify_selected(recap_screen *s)
     const PbrBookPosition *b = recap_selected_book(s);
     int saved = 0;
     if (!b) return 0;
-    recap_busy(s, "Checking your position in the book...");
+    recap_busy(s, pbr_tr(PBR_S_BUSY_CHECK_POS));
     pbr_recap_session_refresh_book(&s->session, b, &s->report);
     if (s->report.ok && !s->report.from_cache && recap_ensure_data_dir())
         saved = pbr_recap_session_save(&s->session, RECAP_CACHE_FILE);
@@ -217,16 +217,16 @@ static int connect_wifi(recap_screen *s, char *err, size_t n)
     int rc;
     const char *e;
     if (QueryNetwork() & NET_CONNECTED) return 1;
-    recap_busy(s, "Connecting to Wi-Fi...");
+    recap_busy(s, pbr_tr(PBR_S_BUSY_WIFI));
     rc = NetConnect(NULL);
     if (rc == NET_OK) return 1;
     e = NetError(rc);
-    snprintf(err, n, "Wi-Fi error %d%s%s", rc, e ? ": " : "", e ? e : "");
+    snprintf(err, n, pbr_tr(PBR_S_WIFI_ERROR), rc, e ? ": " : "", e ? e : "");
     return 0;
 }
 
-#define WIFI_TITLE "No Wi-Fi connection"
-#define WIFI_HINT "Turn Wi-Fi on and make sure a known network is in range, then try again."
+#define WIFI_TITLE pbr_tr(PBR_S_WIFI_TITLE)
+#define WIFI_HINT pbr_tr(PBR_S_WIFI_HINT)
 
 static void run_recap(recap_screen *s)
 {
@@ -244,7 +244,7 @@ static void run_recap(recap_screen *s)
     make_transport(&cfg, &cc, &t);
 
     if (!verify_selected(s)) {
-        set_error(s, "Your position could not be checked", pbr_recap_error_hint(&s->report), s->report.error);
+        set_error(s, pbr_tr(PBR_S_ERR_POSITION_TITLE), pbr_recap_error_hint(&s->report), s->report.error);
         return;
     }
     if (!connect_wifi(s, err, sizeof err)) {
@@ -252,13 +252,13 @@ static void run_recap(recap_screen *s)
         write_ai_log(&cfg, &cc, "recap", NULL, err);
         return;
     }
-    recap_busy(s, "Preparing the text you have read...");
+    recap_busy(s, pbr_tr(PBR_S_BUSY_PREPARE));
     if (!pbr_recap_session_read_text(&s->session, &text, &len, err, sizeof err)) {
-        set_error(s, "The book could not be read", err, NULL);
+        set_error(s, pbr_tr(PBR_S_ERR_READ_TITLE), err, NULL);
         write_ai_log(&cfg, &cc, "recap", NULL, err);
         return;
     }
-    recap_busy(s, "Creating your recap...\n\nThis can take up to a minute.");
+    recap_busy(s, pbr_tr(PBR_S_BUSY_CREATING));
     pbr_ai_generate_recap(&cfg, &t, text, len, &r);
     free(text);
 
@@ -273,7 +273,7 @@ static void run_recap(recap_screen *s)
                      r.message);
         else
             snprintf(detail, sizeof detail, "%s: %s", pbr_ai_status_string(r.status), r.message);
-        set_error(s, "The recap could not be created", pbr_ai_status_hint(r.status), detail);
+        set_error(s, pbr_tr(PBR_S_ERR_RECAP_TITLE), pbr_ai_status_hint(r.status), detail);
     }
     write_ai_log(&cfg, &cc, "recap", &r, NULL);
     memset(cfg.api_key, 0, sizeof cfg.api_key);
@@ -300,9 +300,8 @@ static void ensure_config_file(void)
     }
 }
 
-/* Explains where the AI is configured. `title` is "AI settings" from the menu
- * and a "not set up yet" title when a recap was requested without settings. */
-void recap_show_ai_help(recap_screen *s, const char *title)
+/* Explains where the AI is configured (Menu > AI settings). */
+void recap_show_ai_help(recap_screen *s)
 {
     PbrAiConfig cfg;
     char host[128];
@@ -313,20 +312,15 @@ void recap_show_ai_help(recap_screen *s, const char *title)
     ensure_config_file();
     pbr_ai_config_load(&cfg, RECAP_CONFIG_FILE);
     pbr_ai_endpoint_host(&cfg, host, sizeof host);
-    n = snprintf(msg, sizeof msg,
-                 "To set up the AI, connect the reader to a computer and edit this file:\n\n"
-                 "system/storyback/config.txt\n\n"
-                 "There you choose the AI service (host), the model and your access token. It works "
-                 "with Google Gemini, OpenAI-compatible services and your own AI running on a "
-                 "computer at home.\n\nNeed help? See %s\n\n",
-                 STORYBACK_URL);
+    n = snprintf(msg, sizeof msg, pbr_tr(PBR_S_AI_HELP_BODY), STORYBACK_URL);
     if (pbr_ai_config_ready(&cfg))
-        snprintf(msg + n, sizeof msg - (size_t)n, "Now: %s, model %s%s.", host,
-                 cfg.model[0] ? cfg.model : "(none)", cfg.api_key[0] ? ", token set" : ", no token");
+        snprintf(msg + n, sizeof msg - (size_t)n, pbr_tr(PBR_S_AI_NOW), host,
+                 cfg.model[0] ? cfg.model : pbr_tr(PBR_S_AI_NONE),
+                 pbr_tr(cfg.api_key[0] ? PBR_S_AI_TOKEN_SET : PBR_S_AI_TOKEN_NONE));
     else
-        snprintf(msg + n, sizeof msg - (size_t)n, "Now: not set up yet.");
+        snprintf(msg + n, sizeof msg - (size_t)n, "%s", pbr_tr(PBR_S_AI_NOW_NOT_SET));
     memset(cfg.api_key, 0, sizeof cfg.api_key);
-    Dialog(ICON_INFORMATION, title, msg, "OK", NULL, message_closed);
+    Dialog(ICON_INFORMATION, pbr_tr(PBR_S_MENU_AI), msg, "OK", NULL, message_closed);
 }
 
 /* ---------- "Create recap" ---------- */
@@ -388,18 +382,13 @@ void recap_create(recap_screen *s)
     memset(cfg.api_key, 0, sizeof cfg.api_key);
     if (!ready) {
         ensure_config_file();
-        Dialog(ICON_WARNING, "No AI configured",
-               "No AI is set up yet. Edit system/storyback/config.txt on the reader to choose the service, "
-               "model and token (see Menu > AI settings).",
-               "OK", NULL, message_closed);
+        Dialog(ICON_WARNING, pbr_tr(PBR_S_NOAI_TITLE), pbr_tr(PBR_S_NOAI_BODY), "OK", NULL, message_closed);
         return;
     }
     if (!consent_given(host)) {
-        snprintf(consent_text, sizeof consent_text,
-                 "A part of the book you have read will be sent to the configured AI (%s) to write the "
-                 "recap. The terms and conditions of that AI service apply.\n\nSend now?",
-                 host);
-        Dialog(ICON_QUESTION, "Send the text you have read", consent_text, "Send", "Cancel", consent_handler);
+        snprintf(consent_text, sizeof consent_text, pbr_tr(PBR_S_CONSENT_BODY), host);
+        Dialog(ICON_QUESTION, pbr_tr(PBR_S_CONSENT_TITLE), consent_text, pbr_tr(PBR_S_BTN_SEND),
+               pbr_tr(PBR_S_BTN_CANCEL), consent_handler);
         return;
     }
     run_recap(s);
@@ -425,23 +414,22 @@ void recap_test_connection(recap_screen *s)
     make_transport(&cfg, &cc, &t);
     if (!connect_wifi(s, err, sizeof err)) {
         snprintf(msg, sizeof msg, "%s\n\n%s", WIFI_HINT, err);
+        /* WIFI_TITLE/WIFI_HINT resolve in the current language */
         write_ai_log(&cfg, &cc, "connection test", NULL, err);
         recap_finish(s);
         Dialog(ICON_WARNING, WIFI_TITLE, msg, "OK", NULL, message_closed);
         return;
     }
-    snprintf(busy, sizeof busy, "Testing the connection to %s...", host);
+    snprintf(busy, sizeof busy, pbr_tr(PBR_S_BUSY_TEST), host);
     recap_busy(s, busy);
     ok = pbr_ai_check_connectivity(&cfg, &t, &http, detail, sizeof detail);
     write_ai_log(&cfg, &cc, "connection test", NULL, detail);
     if (ok)
-        snprintf(msg, sizeof msg, "The reader can reach %s%s.\n\n(%s)", host, secure ? " securely" : "", detail);
+        snprintf(msg, sizeof msg, pbr_tr(PBR_S_TEST_OK), host, secure ? pbr_tr(PBR_S_TEST_SECURELY) : "", detail);
     else
-        snprintf(msg, sizeof msg,
-                 "%s could not be reached. Check the endpoint in config.txt (Menu > AI settings)%s.\n\n(%s)",
-                 host, secure ? ". If Wi-Fi works, also check that the date and time of the reader are correct" : "",
+        snprintf(msg, sizeof msg, pbr_tr(PBR_S_TEST_FAIL), host, secure ? pbr_tr(PBR_S_TEST_FAIL_TLS) : "",
                  detail);
     memset(cfg.api_key, 0, sizeof cfg.api_key);
     recap_finish(s);
-    Dialog(ok ? ICON_INFORMATION : ICON_WARNING, "Connection test", msg, "OK", NULL, message_closed);
+    Dialog(ok ? ICON_INFORMATION : ICON_WARNING, pbr_tr(PBR_S_TEST_TITLE), msg, "OK", NULL, message_closed);
 }

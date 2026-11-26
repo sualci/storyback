@@ -1,6 +1,7 @@
 #ifndef PBRECAP_RECAP_INTERNAL_H
 #define PBRECAP_RECAP_INTERNAL_H
 
+#include "common/pbr_i18n.h"
 #include "ui/inkview/recap_screen.h"
 
 /* Private interface between the parts of the StoryBack UI:
@@ -45,7 +46,7 @@ void recap_test_connection(recap_screen *s);
 
 /* Explains that the AI (service, model, token) is set in config.txt, creating
  * the file from the template if missing. */
-void recap_show_ai_help(recap_screen *s, const char *title);
+void recap_show_ai_help(recap_screen *s);
 
 /* recap_menu.c */
 void recap_open_menu(recap_screen *s);

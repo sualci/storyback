@@ -107,6 +107,7 @@ endif()
 
 target_link_libraries(StoryBackApp PRIVATE
   pbr_recap_core
+  pbr_common
   pbr_ai
   pbr_launcher
   ${PB_CURL_LIBRARY}

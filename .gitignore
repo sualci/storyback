@@ -34,6 +34,9 @@ __pycache__/
 *.code-workspace
 .claude/
 
+# Personal notes, never published
+*.local.md
+
 # OS and editor temporary files
 .DS_Store
 Thumbs.db

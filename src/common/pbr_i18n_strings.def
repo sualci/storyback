@@ -1,0 +1,175 @@
+/* Every text shown to the user: X(ID, English, Spanish).
+ * printf-style texts must use the same conversions in the same order in both
+ * languages. Technical logs and the "Technical details" report stay in English. */
+
+/* ---- menu ---- */
+X(MENU_AI, "AI settings", "Ajustes de IA")
+X(MENU_TEST, "Test AI connection", "Probar conexión IA")
+X(MENU_DELETE, "Delete saved recaps", "Borrar resúmenes guardados")
+X(MENU_ABOUT, "About %s", "Acerca de %s")
+X(ABOUT_BODY,
+  "%s %s\n\nRecaps of the books you are reading, up to where you left off, without spoilers.\n\nBy %s\n%s\n(news and new versions)",
+  "%s %s\n\nResúmenes de los libros que estás leyendo, hasta donde lo dejaste, sin spoilers.\n\nPor %s\n%s\n(novedades y nuevas versiones)")
+X(SAVED_RECAPS, "Saved recaps", "Resúmenes guardados")
+X(DELETE_FAILED, "Some recaps could not be deleted.", "No se pudieron borrar algunos resúmenes.")
+X(DELETED_ONE, "1 recap deleted.", "1 resumen borrado.")
+X(DELETED_MANY, "%d recaps deleted.", "%d resúmenes borrados.")
+X(DELETE_BODY,
+  "Delete every saved recap from this reader to free space?\n\nYou can create them again at any time (that sends the text to your AI service again).",
+  "¿Borrar todos los resúmenes guardados de este lector para liberar espacio?\n\nPuedes crearlos de nuevo cuando quieras (eso vuelve a enviar el texto a tu servicio de IA).")
+X(BTN_DELETE, "Delete", "Borrar")
+X(BTN_CANCEL, "Cancel", "Cancelar")
+X(BTN_SEND, "Send", "Enviar")
+
+/* ---- list and book screens ---- */
+X(UNKNOWN_AUTHOR, "Unknown author", "Autor desconocido")
+X(BUSY_LOOKING, "Looking for your books...", "Buscando tus libros...")
+X(BUSY_COVERS, "Loading covers...", "Cargando portadas...")
+X(BUSY_OPENING, "Opening...", "Abriendo...")
+X(LIBRARY_ERROR,
+  "The reader's library could not be read (%s). Tap the refresh button to try again.",
+  "No se pudo leer la biblioteca del lector (%s). Pulsa el botón de actualizar para reintentar.")
+X(TITLE_LIST, "Books in progress", "Libros empezados")
+X(LIST_EMPTY,
+  "No books in progress.\n\nOpen an EPUB book and read a few pages. Then come back here and tap the refresh button.",
+  "No hay libros en curso.\n\nAbre un libro EPUB y lee unas páginas. Después vuelve aquí y pulsa el botón de actualizar.")
+X(RECAP_SAVED, "Recap saved", "Resumen guardado")
+X(LIST_PAGE_BOOKS, "Page %d of %d  -  %d books", "Página %d de %d  -  %d libros")
+X(BOOKS_ONE, "1 book", "1 libro")
+X(BOOKS_MANY, "%d books", "%d libros")
+X(TITLE_BOOK, "Book", "Libro")
+X(STRIP_PAGE, "Page %ld of %ld", "Página %ld de %ld")
+X(LAST_READ, "Last read: %s", "Última lectura: %s")
+X(BTN_DETAILS, "Details", "Detalles")
+X(TITLE_DETAILS, "Technical details", "Detalles técnicos")
+X(RECAP_UP_TO_PAGE, "Recap up to page %ld", "Resumen hasta la página %ld")
+X(RECAP_UP_TO_POS, "Recap up to your position", "Resumen hasta tu posición")
+X(PAGE_OF, "Page %d of %d", "Página %d de %d")
+X(BTN_TRY_AGAIN, "Try again", "Reintentar")
+X(NO_RECAP_TITLE, "No recap for this point yet", "Aún no hay resumen para este punto")
+X(NO_RECAP_BODY,
+  "StoryBack summarizes what you have read so far: the plot, the characters and where you left off, without spoilers.\n\nThe text you have read is sent to the AI service you set up in Menu > AI settings.",
+  "StoryBack resume lo que has leído hasta ahora: la trama, los personajes y dónde lo dejaste, sin spoilers.\n\nEl texto que has leído se envía al servicio de IA que configuraste en Menú > Ajustes de IA.")
+X(BTN_CREATE_RECAP, "Create recap", "Crear resumen")
+
+/* ---- recap section headings ---- */
+X(HEAD_SUMMARY, "Summary", "Resumen")
+X(HEAD_CHARACTERS, "Characters", "Personajes")
+X(HEAD_WHERE_LEFT, "Where you left off", "Dónde lo dejaste")
+X(RECAP_SENT_NOTE, "(Sent %lu KB of read text%s.)", "(Enviados %lu KB de texto leído%s.)")
+X(RECAP_FINAL_PART, ", final part only", ", solo la parte final")
+
+/* ---- actions: progress, errors, dialogs ---- */
+X(BUSY_CHECK_POS, "Checking your position in the book...", "Comprobando tu posición en el libro...")
+X(BUSY_WIFI, "Connecting to Wi-Fi...", "Conectando al Wi-Fi...")
+X(BUSY_PREPARE, "Preparing the text you have read...", "Preparando el texto que has leído...")
+X(BUSY_CREATING,
+  "Creating your recap...\n\nThis can take up to a minute.",
+  "Creando tu resumen...\n\nPuede tardar hasta un minuto.")
+X(BUSY_TEST, "Testing the connection to %s...", "Probando la conexión con %s...")
+X(WIFI_ERROR, "Wi-Fi error %d%s%s", "Error de Wi-Fi %d%s%s")
+X(WIFI_TITLE, "No Wi-Fi connection", "Sin conexión Wi-Fi")
+X(WIFI_HINT,
+  "Turn Wi-Fi on and make sure a known network is in range, then try again.",
+  "Activa el Wi-Fi y comprueba que hay una red conocida al alcance; después inténtalo de nuevo.")
+X(ERR_POSITION_TITLE, "Your position could not be checked", "No se pudo comprobar tu posición")
+X(ERR_READ_TITLE, "The book could not be read", "No se pudo leer el libro")
+X(ERR_RECAP_TITLE, "The recap could not be created", "No se pudo crear el resumen")
+X(AI_NONE, "(none)", "(ninguno)")
+X(AI_HELP_BODY,
+  "To set up the AI, connect the reader to a computer and edit this file:\n\nsystem/storyback/config.txt\n\nThere you choose the AI service (host), the model and your access token. It works with Google Gemini, OpenAI-compatible services and your own AI running on a computer at home.\n\nNeed help? See %s\n\n",
+  "Para configurar la IA, conecta el lector a un ordenador y edita este archivo:\n\nsystem/storyback/config.txt\n\nAhí eliges el servicio de IA (host), el modelo y tu token de acceso. Funciona con Google Gemini, servicios compatibles con OpenAI y tu propia IA en un ordenador de casa.\n\n¿Necesitas ayuda? Mira %s\n\n")
+X(AI_NOW, "Current configuration:\n- Service: %s\n- Model: %s\n- Token: %s", "Configuración actual:\n- Servicio: %s\n- Modelo: %s\n- Token: %s")
+X(AI_TOKEN_SET, "set", "configurado")
+X(AI_TOKEN_NONE, "not set", "sin configurar")
+X(AI_NOW_NOT_SET, "Current configuration:\n- Not set up yet.", "Configuración actual:\n- Aún sin configurar.")
+X(NOAI_TITLE, "No AI configured", "IA sin configurar")
+X(NOAI_BODY,
+  "No AI is set up yet. Edit system/storyback/config.txt on the reader to choose the service, model and token (see Menu > AI settings).",
+  "Todavía no hay ninguna IA configurada. Edita system/storyback/config.txt en el lector para elegir el servicio, el modelo y el token (mira Menú > Ajustes de IA).")
+X(CONSENT_TITLE, "Send the text you have read", "Enviar el texto que has leído")
+X(CONSENT_BODY,
+  "A part of the book you have read will be sent to the configured AI (%s) to write the recap. The terms and conditions of that AI service apply.\n\nSend now?",
+  "Una parte del libro que has leído se enviará a la IA configurada (%s) para escribir el resumen. Se aplican los términos y condiciones de ese servicio de IA.\n\n¿Enviar ahora?")
+X(TEST_TITLE, "Connection test", "Prueba de conexión")
+X(TEST_OK, "The reader can reach %s%s.\n\n(%s)", "El lector puede conectar con %s%s.\n\n(%s)")
+X(TEST_SECURELY, " securely", " de forma segura")
+X(TEST_FAIL,
+  "%s could not be reached. Check the endpoint in config.txt (Menu > AI settings)%s.\n\n(%s)",
+  "No se pudo conectar con %s. Revisa el endpoint en config.txt (Menú > Ajustes de IA)%s.\n\n(%s)")
+X(TEST_FAIL_TLS,
+  ". If Wi-Fi works, also check that the date and time of the reader are correct",
+  ". Si el Wi-Fi funciona, comprueba también que la fecha y la hora del lector son correctas")
+
+/* ---- AI status hints ---- */
+X(HINT_CONFIG, "Set up your AI service in Menu > AI settings.", "Configura tu servicio de IA en Menú > Ajustes de IA.")
+X(HINT_INPUT,
+  "There is no text before your position yet. Read a few pages and try again.",
+  "Todavía no hay texto antes de tu posición. Lee unas páginas e inténtalo de nuevo.")
+X(HINT_NETWORK,
+  "The AI service could not be reached. Check the Wi-Fi connection (and the endpoint in config.txt) and try again.",
+  "No se pudo conectar con el servicio de IA. Revisa la conexión Wi-Fi (y el endpoint en config.txt) e inténtalo de nuevo.")
+X(HINT_TLS,
+  "The secure connection failed. Check that the date and time of the reader are correct, then try again.",
+  "Falló la conexión segura. Comprueba que la fecha y la hora del lector son correctas e inténtalo de nuevo.")
+X(HINT_TIMEOUT,
+  "The AI service took too long to answer. Try again in a moment.",
+  "El servicio de IA tardó demasiado en responder. Inténtalo de nuevo en un momento.")
+X(HINT_AUTH,
+  "The AI service rejected the API key. Check api_key in config.txt (Menu > AI settings).",
+  "El servicio de IA rechazó la clave de API. Revisa api_key en config.txt (Menú > Ajustes de IA).")
+X(HINT_QUOTA,
+  "The usage limit of your AI service was reached. Wait a minute and try again, or check your plan.",
+  "Se alcanzó el límite de uso de tu servicio de IA. Espera un minuto e inténtalo de nuevo, o revisa tu plan.")
+X(HINT_MODEL,
+  "This model is not available. Check model in config.txt (Menu > AI settings).",
+  "Este modelo no está disponible. Revisa model en config.txt (Menú > Ajustes de IA).")
+X(HINT_BAD_REQUEST,
+  "The AI service rejected the request. Try again later; if it keeps happening, check the model and endpoint in config.txt (Menu > AI settings).",
+  "El servicio de IA rechazó la petición. Inténtalo más tarde; si sigue pasando, revisa el modelo y el endpoint en config.txt (Menú > Ajustes de IA).")
+X(HINT_SERVER,
+  "The AI service is temporarily unavailable. Try again in a few minutes.",
+  "El servicio de IA no está disponible temporalmente. Inténtalo de nuevo en unos minutos.")
+X(HINT_BLOCKED,
+  "The AI service declined to summarize this text because of its content filters.",
+  "El servicio de IA se negó a resumir este texto por sus filtros de contenido.")
+X(HINT_BAD_RESPONSE,
+  "The AI service returned an incomplete answer. Try again.",
+  "El servicio de IA devolvió una respuesta incompleta. Inténtalo de nuevo.")
+X(HINT_NO_MEMORY,
+  "The reader ran out of memory. Close other apps and try again.",
+  "El lector se quedó sin memoria. Cierra otras aplicaciones e inténtalo de nuevo.")
+X(HINT_DEFAULT, "Try again.", "Inténtalo de nuevo.")
+
+/* ---- position / EPUB error hints ---- */
+X(ERR_NO_POSITION,
+  "The reader has not saved a position for this book yet. Open the book, turn a page, go back to the library and refresh the list.",
+  "El lector aún no ha guardado una posición para este libro. Abre el libro, pasa una página, vuelve a la biblioteca y actualiza la lista.")
+X(ERR_NOT_EPUB, "Only EPUB books are supported.", "Solo se admiten libros EPUB.")
+X(ERR_NO_FILE,
+  "The EPUB file of this book was not found on the reader.",
+  "No se encontró el archivo EPUB de este libro en el lector.")
+X(ERR_LIBRARY,
+  "The reader's library could not be read. Try again in a moment.",
+  "No se pudo leer la biblioteca del lector. Inténtalo de nuevo en un momento.")
+X(ERR_EPUB_IO, "The EPUB file of this book could not be opened.", "No se pudo abrir el archivo EPUB de este libro.")
+X(ERR_EPUB_DRM,
+  "This book is protected with DRM, so its text cannot be read.",
+  "Este libro está protegido con DRM, así que no se puede leer su texto.")
+X(ERR_EPUB_FORMAT,
+  "This EPUB file could not be read: its format or encoding is not supported.",
+  "No se pudo leer este archivo EPUB: su formato o codificación no es compatible.")
+X(ERR_POS_NOT_EXACT,
+  "Your reading position could not be located exactly in this book, so nothing is sent (to avoid spoilers). Turn a page in the book and try again.",
+  "No se pudo localizar con exactitud tu posición de lectura en este libro, así que no se envía nada (para evitar spoilers). Pasa una página del libro e inténtalo de nuevo.")
+X(ERR_GENERIC, "Something went wrong. Try again.", "Algo salió mal. Inténtalo de nuevo.")
+
+/* ---- reading the text to send ---- */
+X(READ_NO_POSITION, "no verified position", "no hay una posición verificada")
+X(READ_EPUB_CHANGED,
+  "the EPUB changed since it was last read: tap Refresh",
+  "el EPUB ha cambiado desde la última lectura: pulsa Actualizar")
+X(READ_UNVERIFIED, "%s (the position cannot be verified)", "%s (no se puede verificar la posición)")
+X(READ_MISMATCH,
+  "the extracted text does not match the verified one: tap Refresh",
+  "el texto extraído no coincide con el verificado: pulsa Actualizar")

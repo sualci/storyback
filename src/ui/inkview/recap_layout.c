@@ -9,10 +9,10 @@
  * recaps saved by earlier versions, which stay valid until the position moves. */
 static const char *heading_label(const char *line)
 {
-    if (strcmp(line, "SUMMARY") == 0 || strcmp(line, "RESUMEN") == 0) return "Summary";
-    if (strcmp(line, "CHARACTERS") == 0 || strcmp(line, "PERSONAJES") == 0) return "Characters";
+    if (strcmp(line, "SUMMARY") == 0 || strcmp(line, "RESUMEN") == 0) return pbr_tr(PBR_S_HEAD_SUMMARY);
+    if (strcmp(line, "CHARACTERS") == 0 || strcmp(line, "PERSONAJES") == 0) return pbr_tr(PBR_S_HEAD_CHARACTERS);
     if (strcmp(line, "WHERE YOU LEFT OFF") == 0 || strcmp(line, "DONDE LO DEJASTE") == 0)
-        return "Where you left off";
+        return pbr_tr(PBR_S_HEAD_WHERE_LEFT);
     return NULL;
 }
 

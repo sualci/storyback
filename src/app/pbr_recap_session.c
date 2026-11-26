@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 
 #include "common/pbr_clock.h"
+#include "common/pbr_i18n.h"
 #include "common/pbr_text.h"
 #include "common/pbr_utf8.h"
 
@@ -170,11 +171,11 @@ int pbr_recap_session_read_text(const PbrRecapSession *s, char **text, size_t *l
   *len = 0;
   if (err_n) err[0] = 0;
   if (!s || !s->valid || !s->report.ok) {
-    snprintf(err, err_n, "no verified position");
+    snprintf(err, err_n, "%s", pbr_tr(PBR_S_READ_NO_POSITION));
     return 0;
   }
   if (stat(s->path, &sb) != 0 || !same_file(s, &sb)) {
-    snprintf(err, err_n, "the EPUB changed since it was last read: tap Refresh");
+    snprintf(err, err_n, "%s", pbr_tr(PBR_S_READ_EPUB_CHANGED));
     return 0;
   }
   st = extract_before(s->path, s->position, &x, &spine_count);
@@ -182,13 +183,13 @@ int pbr_recap_session_read_text(const PbrRecapSession *s, char **text, size_t *l
     if (spine_count == 0)
       snprintf(err, err_n, "%s", pbr_status_string(st));
     else
-      snprintf(err, err_n, "%s (the position cannot be verified)", pbr_status_string(st));
+      snprintf(err, err_n, pbr_tr(PBR_S_READ_UNVERIFIED), pbr_status_string(st));
     return 0;
   }
   /* Same extraction as the verified refresh: the length must match. */
   if (x.length != s->report.text_bytes) {
     pbr_extract_result_free(&x);
-    snprintf(err, err_n, "the extracted text does not match the verified one: tap Refresh");
+    snprintf(err, err_n, "%s", pbr_tr(PBR_S_READ_MISMATCH));
     return 0;
   }
   *text = x.text; /* ownership moves to the caller */
@@ -266,17 +267,16 @@ const char *pbr_recap_error_hint(const PbrRecapReport *r)
     case PBR_POS_ERR_NO_POSITION:
     case PBR_POS_ERR_NOT_EPUB_CFI:
     case PBR_POS_ERR_TOO_LONG:
-      return "The reader has not saved a position for this book yet. Open the book, turn a page, go back "
-             "to the library and refresh the list.";
-    case PBR_POS_ERR_NOT_EPUB: return "Only EPUB books are supported.";
-    case PBR_POS_ERR_NO_FILE: return "The EPUB file of this book was not found on the reader.";
-    default: return "The reader's library could not be read. Try again in a moment.";
+      return pbr_tr(PBR_S_ERR_NO_POSITION);
+    case PBR_POS_ERR_NOT_EPUB: return pbr_tr(PBR_S_ERR_NOT_EPUB);
+    case PBR_POS_ERR_NO_FILE: return pbr_tr(PBR_S_ERR_NO_FILE);
+    default: return pbr_tr(PBR_S_ERR_LIBRARY);
   }
   switch (r->epub_status) {
     case PBR_OK: break;
-    case PBR_ERR_IO: return "The EPUB file of this book could not be opened.";
-    case PBR_ERR_DRM: return "This book is protected with DRM, so its text cannot be read.";
-    case PBR_ERR_NOMEM: return "The reader ran out of memory. Close other apps and try again.";
+    case PBR_ERR_IO: return pbr_tr(PBR_S_ERR_EPUB_IO);
+    case PBR_ERR_DRM: return pbr_tr(PBR_S_ERR_EPUB_DRM);
+    case PBR_ERR_NOMEM: return pbr_tr(PBR_S_HINT_NO_MEMORY);
     case PBR_ERR_LIMIT:
     case PBR_ERR_ZIP:
     case PBR_ERR_ZIP_ENTRY:
@@ -284,12 +284,11 @@ const char *pbr_recap_error_hint(const PbrRecapReport *r)
     case PBR_ERR_OPF:
     case PBR_ERR_XML:
     case PBR_ERR_ENCODING:
-      return "This EPUB file could not be read: its format or encoding is not supported.";
+      return pbr_tr(PBR_S_ERR_EPUB_FORMAT);
     default:
-      return "Your reading position could not be located exactly in this book, so nothing is sent "
-             "(to avoid spoilers). Turn a page in the book and try again.";
+      return pbr_tr(PBR_S_ERR_POS_NOT_EXACT);
   }
-  return "Something went wrong. Try again.";
+  return pbr_tr(PBR_S_ERR_GENERIC);
 }
 
 static const char *precision_name(PbrPrecision p)

@@ -29,6 +29,11 @@ model=gemini-2.5-flash
 #model=llama3.1:8b
 
 # ---------------------------------------------------------------- optional
+# Language of the app: en (English), es (Spanish) or auto (default: the
+# reader's own language, English if it is not supported). The recap itself is
+# always written in the language of the book.
+#language=auto
+
 # Maximum bytes of read text sent (only the most recent part).
 # 500000 (default) is about 80,000 words (some 250-330 paperback pages) and
 # about 125k tokens. Range 2000-2000000. Small local models need a lower value

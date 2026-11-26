@@ -8,6 +8,7 @@
 #include "ai/pbr_gemini.h"
 #include "ai/pbr_openai.h"
 #include "common/pbr_buf.h"
+#include "common/pbr_i18n.h"
 #include "common/pbr_text.h"
 #include "common/pbr_utf8.h"
 
@@ -282,29 +283,22 @@ const char *pbr_ai_status_hint(PbrAiStatus s)
   /* Settings live in config.txt (not in the app), so every hint points there. */
   switch (s) {
     case PBR_AI_OK: return "";
-    case PBR_AI_ERR_CONFIG: return "Set up your AI service in Menu > AI settings.";
-    case PBR_AI_ERR_INPUT: return "There is no text before your position yet. Read a few pages and try again.";
-    case PBR_AI_ERR_NETWORK:
-      return "The AI service could not be reached. Check the Wi-Fi connection (and the endpoint in "
-             "config.txt) and try again.";
-    case PBR_AI_ERR_TLS:
-      return "The secure connection failed. Check that the date and time of the reader are correct, "
-             "then try again.";
-    case PBR_AI_ERR_TIMEOUT: return "The AI service took too long to answer. Try again in a moment.";
-    case PBR_AI_ERR_AUTH: return "The AI service rejected the API key. Check api_key in config.txt (Menu > AI settings).";
-    case PBR_AI_ERR_QUOTA:
-      return "The usage limit of your AI service was reached. Wait a minute and try again, or check your plan.";
-    case PBR_AI_ERR_MODEL: return "This model is not available. Check model in config.txt (Menu > AI settings).";
-    case PBR_AI_ERR_BAD_REQUEST:
-      return "The AI service rejected the request. Try again later; if it keeps happening, check the "
-             "model and endpoint in config.txt (Menu > AI settings).";
-    case PBR_AI_ERR_SERVER: return "The AI service is temporarily unavailable. Try again in a few minutes.";
-    case PBR_AI_ERR_BLOCKED: return "The AI service declined to summarize this text because of its content filters.";
+    case PBR_AI_ERR_CONFIG: return pbr_tr(PBR_S_HINT_CONFIG);
+    case PBR_AI_ERR_INPUT: return pbr_tr(PBR_S_HINT_INPUT);
+    case PBR_AI_ERR_NETWORK: return pbr_tr(PBR_S_HINT_NETWORK);
+    case PBR_AI_ERR_TLS: return pbr_tr(PBR_S_HINT_TLS);
+    case PBR_AI_ERR_TIMEOUT: return pbr_tr(PBR_S_HINT_TIMEOUT);
+    case PBR_AI_ERR_AUTH: return pbr_tr(PBR_S_HINT_AUTH);
+    case PBR_AI_ERR_QUOTA: return pbr_tr(PBR_S_HINT_QUOTA);
+    case PBR_AI_ERR_MODEL: return pbr_tr(PBR_S_HINT_MODEL);
+    case PBR_AI_ERR_BAD_REQUEST: return pbr_tr(PBR_S_HINT_BAD_REQUEST);
+    case PBR_AI_ERR_SERVER: return pbr_tr(PBR_S_HINT_SERVER);
+    case PBR_AI_ERR_BLOCKED: return pbr_tr(PBR_S_HINT_BLOCKED);
     case PBR_AI_ERR_TRUNCATED:
-    case PBR_AI_ERR_BAD_RESPONSE: return "The AI service returned an incomplete answer. Try again.";
-    case PBR_AI_ERR_NO_MEMORY: return "The reader ran out of memory. Close other apps and try again.";
+    case PBR_AI_ERR_BAD_RESPONSE: return pbr_tr(PBR_S_HINT_BAD_RESPONSE);
+    case PBR_AI_ERR_NO_MEMORY: return pbr_tr(PBR_S_HINT_NO_MEMORY);
   }
-  return "Try again.";
+  return pbr_tr(PBR_S_HINT_DEFAULT);
 }
 int pbr_ai_status_transient(PbrAiStatus s)
 {
@@ -496,7 +490,8 @@ void pbr_ai_format_recap(const PbrAiResult *r, char *buf, size_t n)
   }
   if (r->where_left && r->where_left[0])
     pbr_text_addf(&t, "\nWHERE YOU LEFT OFF\n%s\n", r->where_left);
-  pbr_text_addf(&t, "\n(Sent %lu KB of read text%s.)\n",
-                (unsigned long)((r->sent_bytes + 1023) / 1024),
-                r->sent_truncated ? ", final part only" : "");
+  pbr_text_addf(&t, "\n");
+  pbr_text_addf(&t, pbr_tr(PBR_S_RECAP_SENT_NOTE), (unsigned long)((r->sent_bytes + 1023) / 1024),
+                r->sent_truncated ? pbr_tr(PBR_S_RECAP_FINAL_PART) : "");
+  pbr_text_addf(&t, "\n");
 }
