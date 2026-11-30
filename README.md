@@ -24,8 +24,10 @@ Version 1.0.0 — see [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
 
-- A PocketBook with firmware 6.8 or later. Developed and tested on the **PocketBook Verse Pro Color (B300)**;
-  other models with the same firmware may work but are untested.
+- A PocketBook with firmware 6.8 or later. Developed and tested on the **PocketBook Verse Pro Color (B300)**.
+  The interface adapts to the screen size, and the same app loads against the libraries of the monochrome
+  models' SDK (B288), so other models such as the Verse, Verse Lite and Verse Pro should work too, but they
+  have not been tried on a real device.
 - An AI service and, usually, an API key: for example a free Google Gemini key from
   [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (the free tier has usage limits), an
   OpenAI-compatible service, or a local server such as Ollama (no key needed).
@@ -135,6 +137,8 @@ From Windows PowerShell, prefix the commands with `wsl -d Ubuntu-24.04 --`.
 - `tools/build.sh` looks for the SDK in `~/.local/opt/pocketbook-sdk-b300-6.8`; set `POCKETBOOK_SDK_DIR` otherwise.
   It checks that the result is a 32-bit ARM softfp binary linked to `libinkview`, `libsqlite3` and `libcurl`.
 - `tools/package-device-test.sh` builds, tests and stages the files to copy in `build/device-test/`.
+- `tools/check-abi.sh <sysroot>` checks that the built app finds every library and symbol it needs in another
+  SDK's sysroot (for example SDK-B288 for the monochrome models; see [docs/BUILD.md](docs/BUILD.md)).
 - `python3 tools/make_icon.py` regenerates the launcher icon (`assets/launcher/`,
   `src/ui/inkview/storyback_icons.h`). The icons inside the app come from the reader's own theme.
 

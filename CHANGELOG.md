@@ -29,5 +29,7 @@ First version, not released yet (it will be 1.0.0).
 - Every icon in the app (back, home, menu, refresh and the page and list arrows) comes from the reader's own
   theme, so it matches the rest of the system. The header shows only the buttons each screen needs, with no gaps:
   home, refresh and menu on the list; back, home and menu on the book screen.
+- The interface scales to the screen of each model (fonts, margins, rows and buttons keep their proportions),
+  so it also fits 6" 758×1024 readers such as the Verse. Tested only on the Verse Pro Color.
 - EPUB support for UTF-8, UTF-16 and Latin-1/Windows-1252 documents.
 - English user interface; README, privacy notes and MIT license.

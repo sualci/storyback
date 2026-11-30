@@ -113,6 +113,7 @@ is paginated with the logic in `recap_layout.c`.
 | Read position and books | **SQLite 3** from the firmware | The reader already stores the CFI there; read-only on a copy |
 | HTTPS requests | **libcurl 7.82 (NSS)** from the firmware | Already on the device; TLS with certificate verification |
 | UI, fonts, covers, Wi-Fi | **InkView** + FreeType from the SDK | PocketBook's native API for e-ink, touch and keys |
+| Screen sizes | **`recap_px()`** (`recap_internal.h`) | Every size is written for a 1072 px shorter side (6" 300 dpi: Verse Pro, Verse Pro Color) and scaled to the real screen, so the layout keeps its proportions on 758×1024 (Verse) or larger screens. On 1072 px it is the identity |
 | In-app icons (header, pager, list arrows) | **Firmware theme** via `GetResource()`: `back`, `home`, `bw_menu_open_b`, `refresh`; the `>` arrow is a mirrored copy of `back` (`MirrorBitmap`), since the theme has no matching one | They match the system look and are not copied into the repository (they are PocketBook artwork). There is no fallback: the names are not public API, and if the theme lacks one it is not drawn (its touch area and keys still work) |
 | Build | **CMake** + SDK B300 6.8 (Clang 7 ARM softfp) | Official toolchain |
 | Tests | **ctest** on PC (GCC) with ASan/UBSan | The logic does not depend on InkView and is tested on Linux |

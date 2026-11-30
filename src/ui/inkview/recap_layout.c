@@ -79,21 +79,21 @@ int recap_layout_page(recap_screen *s, recap_page start, recap_page *next)
         const recap_block *blk = &s->blocks[b];
         int off = b == start.block ? start.offset : 0;
         char *text = s->recap_layout + blk->start + off;
-        int indent = blk->type == BLOCK_BULLET ? 20 : 0;
+        int indent = blk->type == BLOCK_BULLET ? recap_px(s, 20) : 0;
         int x = c->x + indent, w = c->w - indent, h;
 
-        if (y != c->y) y += blk->type == BLOCK_HEADING ? 30 : 14;
+        if (y != c->y) y += recap_px(s, blk->type == BLOCK_HEADING ? 30 : 14);
         SetFont(block_font(s, blk->type), blk->type == BLOCK_NOTE ? DGRAY : BLACK);
         h = TextRectHeight(w, text, flags);
         if (blk->type == BLOCK_HEADING) {
             /* Keep a heading together with at least one line of its text. */
-            if (y != c->y && y + h + 8 + line_h > bottom) {
+            if (y != c->y && y + h + recap_px(s, 8) + line_h > bottom) {
                 next->block = b;
                 next->offset = 0;
                 return 1;
             }
             DrawTextRect(x, y, w, h, text, flags);
-            y += h + 8;
+            y += h + recap_px(s, 8);
             continue;
         }
         if (y + h <= bottom) {

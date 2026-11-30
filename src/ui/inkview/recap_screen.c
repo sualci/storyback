@@ -13,6 +13,7 @@
 #include "common/pbr_version.h"
 #include "ui/inkview/recap_internal.h"
 
+/* Sizes in design pixels (a 1072 px wide screen), always passed through px(). */
 #define MARGIN 28
 #define ICON_BTN 96      /* touch width of a header icon button */
 #define FOOTER_H 72
@@ -86,10 +87,14 @@ static ibitmap *mirrored_icon(const ibitmap *b)
 
 /* ---------- drawing primitives ---------- */
 
-/* Density-independent size, as in BetterStats: n units of a 632 px wide screen. */
-static int dp(const recap_screen *s, int n)
+int recap_px(const recap_screen *s, int n)
 {
-    return (n * s->screen_w + 316) / 632;
+    return (n * s->scale + RECAP_DESIGN_PX / 2) / RECAP_DESIGN_PX;
+}
+
+static int px(const recap_screen *s, int n)
+{
+    return recap_px(s, n);
 }
 
 /* Draws `icon` centered in `r`. An icon larger than `r` (theme icons carry
@@ -105,13 +110,14 @@ static void draw_icon(const ibitmap *icon, const recap_rect *r)
                    (icon->width - bw) / 2, (icon->height - bh) / 2, bw, bh);
 }
 
-static void draw_button(const recap_rect *r, ifont *font, const char *label, int filled)
+static void draw_button(const recap_screen *s, const recap_rect *r, ifont *font, const char *label, int filled)
 {
+    const int pad = px(s, 8);
     FillArea(r->x, r->y, r->w, r->h, filled ? BLACK : WHITE);
     DrawRect(r->x, r->y, r->w, r->h, BLACK);
     if (!filled) DrawRect(r->x + 1, r->y + 1, r->w - 2, r->h - 2, BLACK);
     SetFont(font, filled ? WHITE : BLACK);
-    DrawTextRect(r->x + 8, r->y, r->w - 16, r->h, label, ALIGN_CENTER | VALIGN_MIDDLE | DOTS);
+    DrawTextRect(r->x + pad, r->y, r->w - 2 * pad, r->h, label, ALIGN_CENTER | VALIGN_MIDDLE | DOTS);
 }
 
 static void draw_progress(int x, int y, int w, int h, int percent)
@@ -120,8 +126,10 @@ static void draw_progress(int x, int y, int w, int h, int percent)
     if (percent > 0) FillArea(x + 2, y + 2, (w - 4) * percent / 100, h - 4, DGRAY);
 }
 
-static void draw_cover(const ibitmap *bm, int x, int y, int w, int h, ifont *font, const char *title)
+static void draw_cover(const recap_screen *s, const ibitmap *bm, int x, int y, int w, int h, ifont *font,
+                       const char *title)
 {
+    const int pad = px(s, 8);
     if (bm) {
         int bx = x + (w - (int)bm->width) / 2, by = y + (h - (int)bm->height) / 2;
         DrawBitmap(bx < x ? x : bx, by < y ? y : by, bm);
@@ -131,7 +139,7 @@ static void draw_cover(const ibitmap *bm, int x, int y, int w, int h, ifont *fon
     FillArea(x, y, w, h, LGRAY);
     DrawRect(x, y, w, h, DGRAY);
     SetFont(font, BLACK);
-    DrawTextRect(x + 8, y + 8, w - 16, h - 16, title, ALIGN_CENTER | VALIGN_MIDDLE | DOTS);
+    DrawTextRect(x + pad, y + pad, w - 2 * pad, h - 2 * pad, title, ALIGN_CENTER | VALIGN_MIDDLE | DOTS);
 }
 
 /* Places the header buttons for the current view, packed with no gaps:
@@ -142,20 +150,21 @@ static void layout_header(recap_screen *s)
 {
     const recap_rect *h = &s->header;
     const recap_rect none = make_rect(0, 0, 0, 0);
+    const int bw = px(s, ICON_BTN);
     int left = 0, right = s->screen_w;
 
     if (s->view == VIEW_BOOK) {
-        s->back_button = make_rect(left, h->y, ICON_BTN, h->h);
-        left += ICON_BTN;
+        s->back_button = make_rect(left, h->y, bw, h->h);
+        left += bw;
     } else {
         s->back_button = none;
     }
-    s->home_button = make_rect(left, h->y, ICON_BTN, h->h);
-    right -= ICON_BTN;
-    s->menu_button = make_rect(right, h->y, ICON_BTN, h->h);
+    s->home_button = make_rect(left, h->y, bw, h->h);
+    right -= bw;
+    s->menu_button = make_rect(right, h->y, bw, h->h);
     if (s->view == VIEW_LIST) {
-        right -= ICON_BTN;
-        s->refresh_button = make_rect(right, h->y, ICON_BTN, h->h);
+        right -= bw;
+        s->refresh_button = make_rect(right, h->y, bw, h->h);
     } else {
         s->refresh_button = none;
     }
@@ -206,7 +215,8 @@ void recap_busy(recap_screen *s, const char *msg)
     clear_screen(s);
     draw_header(s);
     SetFont(s->title_font, BLACK);
-    DrawTextRect(MARGIN, s->screen_h / 3, s->screen_w - 2 * MARGIN, 240, msg, ALIGN_CENTER | VALIGN_MIDDLE);
+    DrawTextRect(px(s, MARGIN), s->screen_h / 3, s->screen_w - 2 * px(s, MARGIN), px(s, 240), msg,
+                 ALIGN_CENTER | VALIGN_MIDDLE);
     DrawPanel(NULL, "", NULL, -1);
     SoftUpdate();
 }
@@ -225,7 +235,7 @@ static void load_thumbs_for_page(recap_screen *s)
         if (s->thumb_tried[i]) continue;
         s->thumb_tried[i] = 1;
         /* Firmware cover extraction (same engine as the library view). */
-        s->thumbs[i] = GetBookCover(s->books[i].path, THUMB_W, THUMB_H);
+        s->thumbs[i] = GetBookCover(s->books[i].path, px(s, THUMB_W), px(s, THUMB_H));
     }
 }
 
@@ -280,43 +290,46 @@ static void load_list(recap_screen *s)
 
 static void draw_list(recap_screen *s)
 {
-    int i, y = s->list_top, first, pages = list_pages(s), pad = (s->row_h - ROW_H) / 2;
+    const int m = px(s, MARGIN), chev_w = px(s, CHEVRON_W), thumb_w = px(s, THUMB_W);
+    const int tx = m + thumb_w + px(s, 28), tw = s->screen_w - tx - m - chev_w;
+    const int bar_w = tw - px(s, 130) > px(s, 420) ? px(s, 420) : tw - px(s, 130);
+    int i, y = s->list_top, first, pages = list_pages(s), pad = (s->row_h - px(s, ROW_H)) / 2;
     char line[96];
 
     if (s->book_count == 0) {
         SetFont(s->body_font, BLACK);
-        DrawTextRect(MARGIN + 20, y + 80, s->screen_w - 2 * MARGIN - 40, 500,
+        DrawTextRect(m + px(s, 20), y + px(s, 80), s->screen_w - 2 * m - px(s, 40), px(s, 500),
                      s->list_error[0] ? s->list_error : pbr_tr(PBR_S_LIST_EMPTY),
                      ALIGN_CENTER | VALIGN_TOP);
     }
     first = s->list_page * s->rows_per_page;
     for (i = first; i < s->book_count && i < first + s->rows_per_page; i++, y += s->row_h) {
         const PbrBookPosition *b = &s->books[i];
-        int tx = MARGIN + THUMB_W + 28, tw = s->screen_w - tx - MARGIN - CHEVRON_W;
-        int pct = pbr_position_percent(b), bar_w = tw - 130 > 420 ? 420 : tw - 130;
+        int pct = pbr_position_percent(b);
         int top = y;
-        recap_rect chev = make_rect(s->screen_w - MARGIN - CHEVRON_W, y, CHEVRON_W, s->row_h - 2);
+        recap_rect chev = make_rect(s->screen_w - m - chev_w, y, chev_w, s->row_h - 2);
 
         draw_icon(s->icon_next, &chev); /* ">" : tap the row to open the book */
         y += pad; /* spare height of the page is split above and below the row content */
 
-        draw_cover(s->thumbs[i], MARGIN, y + 14, THUMB_W, THUMB_H, s->small_font, book_title(b));
+        draw_cover(s, s->thumbs[i], m, y + px(s, 14), thumb_w, px(s, THUMB_H), s->small_font, book_title(b));
         SetFont(s->heading_font, BLACK);
-        DrawTextRect(tx, y + 14, tw, 84, book_title(b), ALIGN_LEFT | VALIGN_TOP | DOTS);
+        DrawTextRect(tx, y + px(s, 14), tw, px(s, 84), book_title(b), ALIGN_LEFT | VALIGN_TOP | DOTS);
         SetFont(s->small_font, DGRAY);
-        DrawTextRect(tx, y + 102, tw, 36, book_author(b), ALIGN_LEFT | VALIGN_TOP | DOTS);
+        DrawTextRect(tx, y + px(s, 102), tw, px(s, 36), book_author(b), ALIGN_LEFT | VALIGN_TOP | DOTS);
         if (pct >= 0) {
-            draw_progress(tx, y + 152, bar_w, 20, pct);
+            draw_progress(tx, y + px(s, 152), bar_w, px(s, 20), pct);
             snprintf(line, sizeof line, "%d %%", pct);
             SetFont(s->body_font, BLACK);
-            DrawTextRect(tx + bar_w + 16, y + 142, 120, 40, line, ALIGN_LEFT | VALIGN_MIDDLE);
+            DrawTextRect(tx + bar_w + px(s, 16), y + px(s, 142), px(s, 120), px(s, 40), line,
+                         ALIGN_LEFT | VALIGN_MIDDLE);
         }
         if (s->saved[i]) {
             SetFont(s->small_font, BLACK);
-            DrawTextRect(tx, y + 184, tw, 34, pbr_tr(PBR_S_RECAP_SAVED), ALIGN_LEFT | VALIGN_TOP);
+            DrawTextRect(tx, y + px(s, 184), tw, px(s, 34), pbr_tr(PBR_S_RECAP_SAVED), ALIGN_LEFT | VALIGN_TOP);
         }
         y = top;
-        FillArea(MARGIN, y + s->row_h - 2, s->screen_w - 2 * MARGIN, 1, LGRAY);
+        FillArea(m, y + s->row_h - 2, s->screen_w - 2 * m, 1, LGRAY);
     }
     /* Footer on every list: how many books there are and which page this is, so
      * it is clear when more books follow. */
@@ -333,7 +346,7 @@ static void draw_list(recap_screen *s)
 static int list_row_at(const recap_screen *s, int y)
 {
     int row;
-    if (y < s->list_top || y >= s->footer_prev.y - 16) return -1;
+    if (y < s->list_top || y >= s->footer_prev.y - px(s, 16)) return -1;
     row = (y - s->list_top) / s->row_h;
     if (row >= s->rows_per_page) return -1;
     row += s->list_page * s->rows_per_page;
@@ -346,7 +359,7 @@ static void open_book(recap_screen *s, int index)
 {
     s->selected = index;
     free_cover(s);
-    s->cover = GetBookCover(s->books[index].path, COVER_W, STRIP_H - 2 * STRIP_PAD);
+    s->cover = GetBookCover(s->books[index].path, px(s, COVER_W), s->strip.h - 2 * px(s, STRIP_PAD));
     s->state = RECAP_NONE;
     s->page = s->page_count = 0;
     s->view = VIEW_BOOK;
@@ -356,54 +369,56 @@ static void open_book(recap_screen *s, int index)
 static void draw_strip(recap_screen *s, const PbrBookPosition *b)
 {
     const recap_rect *r = &s->strip;
-    int cx = r->x + STRIP_PAD, cy = r->y + STRIP_PAD, ch = r->h - 2 * STRIP_PAD;
-    int tx = cx + COVER_W + 24, tw = r->x + r->w - STRIP_PAD - tx, y = cy, pct = pbr_position_percent(b);
+    const int sp = px(s, STRIP_PAD), cover_w = px(s, COVER_W);
+    int cx = r->x + sp, cy = r->y + sp, ch = r->h - 2 * sp;
+    int tx = cx + cover_w + px(s, 24), tw = r->x + r->w - sp - tx, y = cy, pct = pbr_position_percent(b);
     char line[160], date[32];
 
     DrawRect(r->x, r->y, r->w, r->h, DGRAY);
-    draw_cover(s->cover, cx, cy, COVER_W, ch, s->small_font, book_title(b));
+    draw_cover(s, s->cover, cx, cy, cover_w, ch, s->small_font, book_title(b));
     SetFont(s->heading_font, BLACK);
-    DrawTextRect(tx, y, tw, 84, book_title(b), ALIGN_LEFT | VALIGN_TOP | DOTS);
-    y += 88;
+    DrawTextRect(tx, y, tw, px(s, 84), book_title(b), ALIGN_LEFT | VALIGN_TOP | DOTS);
+    y += px(s, 88);
     SetFont(s->small_font, DGRAY);
-    DrawTextRect(tx, y, tw, 34, book_author(b), ALIGN_LEFT | VALIGN_TOP | DOTS);
-    y += 46;
+    DrawTextRect(tx, y, tw, px(s, 34), book_author(b), ALIGN_LEFT | VALIGN_TOP | DOTS);
+    y += px(s, 46);
     if (pct >= 0) {
-        int bar_w = tw - 120 > 360 ? 360 : tw - 120;
-        draw_progress(tx, y + 6, bar_w, 18, pct);
+        int bar_w = tw - px(s, 120) > px(s, 360) ? px(s, 360) : tw - px(s, 120);
+        draw_progress(tx, y + px(s, 6), bar_w, px(s, 18), pct);
         snprintf(line, sizeof line, "%d %%", pct);
         SetFont(s->body_font, BLACK);
-        DrawTextRect(tx + bar_w + 14, y, 110, 32, line, ALIGN_LEFT | VALIGN_MIDDLE);
-        y += 40;
+        DrawTextRect(tx + bar_w + px(s, 14), y, px(s, 110), px(s, 32), line, ALIGN_LEFT | VALIGN_MIDDLE);
+        y += px(s, 40);
         snprintf(line, sizeof line, pbr_tr(PBR_S_STRIP_PAGE), b->cpage + 1, b->npage);
         SetFont(s->small_font, BLACK);
-        DrawTextRect(tx, y, tw, 32, line, ALIGN_LEFT | VALIGN_TOP);
-        y += 34;
+        DrawTextRect(tx, y, tw, px(s, 32), line, ALIGN_LEFT | VALIGN_TOP);
+        y += px(s, 34);
     }
     date_string(b->opentime, date, sizeof date);
     if (date[0]) {
         snprintf(line, sizeof line, pbr_tr(PBR_S_LAST_READ), date);
         SetFont(s->small_font, DGRAY);
-        DrawTextRect(tx, y, tw, 32, line, ALIGN_LEFT | VALIGN_TOP | DOTS);
+        DrawTextRect(tx, y, tw, px(s, 32), line, ALIGN_LEFT | VALIGN_TOP | DOTS);
     }
 }
 
 static void draw_recap_ready(recap_screen *s, const PbrBookPosition *b)
 {
     const recap_rect *t = &s->recap_title_row;
+    const int date_w = px(s, 240);
     char line[96], date[32];
     recap_page nxt;
 
     if (b->npage > 0) snprintf(line, sizeof line, pbr_tr(PBR_S_RECAP_UP_TO_PAGE), b->cpage + 1);
     else snprintf(line, sizeof line, "%s", pbr_tr(PBR_S_RECAP_UP_TO_POS));
     SetFont(s->heading_font, BLACK);
-    DrawTextRect(t->x, t->y, t->w - 240, t->h, line, ALIGN_LEFT | VALIGN_MIDDLE | DOTS);
+    DrawTextRect(t->x, t->y, t->w - date_w, t->h, line, ALIGN_LEFT | VALIGN_MIDDLE | DOTS);
     date_string(s->saved_created, date, sizeof date);
     if (date[0]) {
         SetFont(s->small_font, DGRAY);
-        DrawTextRect(t->x + t->w - 240, t->y, 240, t->h, date, ALIGN_RIGHT | VALIGN_MIDDLE);
+        DrawTextRect(t->x + t->w - date_w, t->y, date_w, t->h, date, ALIGN_RIGHT | VALIGN_MIDDLE);
     }
-    FillArea(t->x, t->y + t->h + 4, t->w, 1, DGRAY);
+    FillArea(t->x, t->y + t->h + px(s, 4), t->w, 1, DGRAY);
     recap_layout_page(s, s->pages[s->page], &nxt);
     snprintf(line, sizeof line, pbr_tr(PBR_S_PAGE_OF), s->page + 1, s->page_count);
     draw_pager(s, s->page, s->page_count, line, 0);
@@ -413,7 +428,7 @@ static void draw_recap_ready(recap_screen *s, const PbrBookPosition *b)
  * button that starts (or retries) the recap. */
 static void draw_recap_prompt(recap_screen *s)
 {
-    int x = MARGIN + 40, w = s->screen_w - 2 * x, y = s->strip.y + s->strip.h + 56;
+    int x = px(s, MARGIN + 40), w = s->screen_w - 2 * x, y = s->strip.y + s->strip.h + px(s, 56);
     const int flags = ALIGN_CENTER | VALIGN_TOP;
     int h;
 
@@ -421,24 +436,24 @@ static void draw_recap_prompt(recap_screen *s)
         SetFont(s->heading_font, BLACK);
         h = TextRectHeight(w, s->error_title, flags);
         DrawTextRect(x, y, w, h, s->error_title, flags);
-        y += h + 24;
+        y += h + px(s, 24);
         SetFont(s->body_font, BLACK);
         h = TextRectHeight(w, s->error_hint, flags);
         DrawTextRect(x, y, w, h, s->error_hint, flags);
-        y += h + 20;
+        y += h + px(s, 20);
         if (s->error_detail[0]) {
             SetFont(s->small_font, DGRAY);
-            DrawTextRect(x, y, w, s->primary_button.y - 20 - y, s->error_detail, flags | DOTS);
+            DrawTextRect(x, y, w, s->primary_button.y - px(s, 20) - y, s->error_detail, flags | DOTS);
         }
-        draw_button(&s->primary_button, s->button_font, pbr_tr(PBR_S_BTN_TRY_AGAIN), 1);
+        draw_button(s, &s->primary_button, s->button_font, pbr_tr(PBR_S_BTN_TRY_AGAIN), 1);
         return;
     }
     SetFont(s->heading_font, BLACK);
-    DrawTextRect(x, y, w, 50, pbr_tr(PBR_S_NO_RECAP_TITLE), flags);
-    y += 76;
+    DrawTextRect(x, y, w, px(s, 50), pbr_tr(PBR_S_NO_RECAP_TITLE), flags);
+    y += px(s, 76);
     SetFont(s->body_font, DGRAY);
-    DrawTextRect(x, y, w, s->primary_button.y - 30 - y, pbr_tr(PBR_S_NO_RECAP_BODY), flags);
-    draw_button(&s->primary_button, s->button_font, pbr_tr(PBR_S_BTN_CREATE_RECAP), 1);
+    DrawTextRect(x, y, w, s->primary_button.y - px(s, 30) - y, pbr_tr(PBR_S_NO_RECAP_BODY), flags);
+    draw_button(s, &s->primary_button, s->button_font, pbr_tr(PBR_S_BTN_CREATE_RECAP), 1);
 }
 
 static void draw_book(recap_screen *s)
@@ -479,24 +494,27 @@ void recap_screen_init(recap_screen *s)
 {
     const char *family = iv_get_default_font(FONT_FAMILY);
     const char *bold = iv_get_default_font(FONT_BOLD);
-    int footer_y, w, below_strip, header_h;
+    int footer_y, w, below_strip, header_h, m, footer_h, pager_w, button_h;
 
     memset(s, 0, sizeof *s);
     s->selected = -1;
     SetPanelType(PANEL_ENABLED);
     s->screen_w = w = ScreenWidth();
+    /* Shorter side of the whole screen, so the scale does not depend on the
+     * status bar or on the orientation. */
+    s->scale = ScreenWidth() < ScreenHeight() ? ScreenWidth() : ScreenHeight();
     /* With the status bar enabled the firmware already shifts the drawing area
      * below it: y = 0 is the first row under the bar, and the visible height is
      * ScreenHeight() minus the bar (BetterStats does the same). Adding the bar
      * height again leaves a blank band on top and cuts the footer off. */
     s->screen_h = ScreenHeight() - PanelHeight();
     s->top = 0;
-    s->header_font = OpenFont(bold, 42, 1);
-    s->title_font = OpenFont(bold, 38, 1);
-    s->heading_font = OpenFont(bold, 32, 1);
-    s->body_font = OpenFont(family, 30, 1);
-    s->small_font = OpenFont(family, 26, 1);
-    s->button_font = OpenFont(bold, 32, 1);
+    s->header_font = OpenFont(bold, px(s, 42), 1);
+    s->title_font = OpenFont(bold, px(s, 38), 1);
+    s->heading_font = OpenFont(bold, px(s, 32), 1);
+    s->body_font = OpenFont(family, px(s, 30), 1);
+    s->small_font = OpenFont(family, px(s, 26), 1);
+    s->button_font = OpenFont(bold, px(s, 32), 1);
     s->icon_home = theme_icon("home");
     s->icon_menu = theme_icon("bw_menu_open_b"); /* full-size bars; "ci_menu" is half as big */
     s->icon_refresh = theme_icon("refresh");
@@ -504,31 +522,35 @@ void recap_screen_init(recap_screen *s)
     s->icon_prev = s->icon_back;                 /* the same "<" chevron everywhere */
     s->icon_next = mirrored_icon(s->icon_back);
 
-    header_h = dp(s, 58); /* BetterStats' header height: roomy, icons not squeezed */
+    m = px(s, MARGIN);
+    header_h = px(s, 98); /* roomy: the theme icons are never squeezed */
     s->header = make_rect(0, s->top, w, header_h);
     layout_header(s); /* button rects follow the view; redone on every draw */
     /* Breathing room between the header rule and the screen content. */
-    s->content_top = s->top + header_h + dp(s, 10);
+    s->content_top = s->top + header_h + px(s, 17);
 
-    footer_y = s->screen_h - FOOTER_H - 16;
-    s->footer_prev = make_rect(MARGIN, footer_y, 160, FOOTER_H);
-    s->footer_next = make_rect(w - MARGIN - 160, footer_y, 160, FOOTER_H);
-    s->footer_mid = make_rect(MARGIN + 160, footer_y, w - 2 * MARGIN - 320, FOOTER_H);
+    footer_h = px(s, FOOTER_H);
+    pager_w = px(s, 160);
+    footer_y = s->screen_h - footer_h - px(s, 16);
+    s->footer_prev = make_rect(m, footer_y, pager_w, footer_h);
+    s->footer_next = make_rect(w - m - pager_w, footer_y, pager_w, footer_h);
+    s->footer_mid = make_rect(m + pager_w, footer_y, w - 2 * m - 2 * pager_w, footer_h);
 
     s->list_top = s->content_top;
-    s->rows_per_page = (footer_y - 12 - s->list_top) / ROW_H;
+    s->rows_per_page = (footer_y - px(s, 12) - s->list_top) / px(s, ROW_H);
     if (s->rows_per_page < 1) s->rows_per_page = 1;
     /* Spread the leftover height over the rows: no blank band above the footer. */
-    s->row_h = (footer_y - 12 - s->list_top) / s->rows_per_page;
-    if (s->row_h < ROW_H) s->row_h = ROW_H;
+    s->row_h = (footer_y - px(s, 12) - s->list_top) / s->rows_per_page;
+    if (s->row_h < px(s, ROW_H)) s->row_h = px(s, ROW_H);
 
-    s->strip = make_rect(MARGIN, s->content_top, w - 2 * MARGIN, STRIP_H);
+    s->strip = make_rect(m, s->content_top, w - 2 * m, px(s, STRIP_H));
     below_strip = s->strip.y + s->strip.h;
-    s->recap_title_row = make_rect(MARGIN, below_strip + 20, w - 2 * MARGIN, 56);
-    s->content = make_rect(MARGIN, s->recap_title_row.y + s->recap_title_row.h + 20, w - 2 * MARGIN, 0);
-    s->content.h = footer_y - 16 - s->content.y;
-    s->primary_button = make_rect(MARGIN + 60, below_strip + 380, w - 2 * MARGIN - 120, BUTTON_H);
-    if (s->primary_button.y + BUTTON_H > footer_y) s->primary_button.y = footer_y - BUTTON_H;
+    s->recap_title_row = make_rect(m, below_strip + px(s, 20), w - 2 * m, px(s, 56));
+    s->content = make_rect(m, s->recap_title_row.y + s->recap_title_row.h + px(s, 20), w - 2 * m, 0);
+    s->content.h = footer_y - px(s, 16) - s->content.y;
+    button_h = px(s, BUTTON_H);
+    s->primary_button = make_rect(m + px(s, 60), below_strip + px(s, 380), w - 2 * m - px(s, 120), button_h);
+    if (s->primary_button.y + button_h > footer_y) s->primary_button.y = footer_y - button_h;
 
     pbr_http_curl_global_init();
     recap_migrate_legacy_data();

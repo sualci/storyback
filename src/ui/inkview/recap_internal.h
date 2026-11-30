@@ -11,6 +11,13 @@
  *  - recap_menu.c:    header menu (AI settings, test connection, delete recaps, about). */
 
 /* recap_screen.c */
+/* Every size in the UI (fonts, margins, rows, buttons) is written for a screen
+ * whose shorter side is RECAP_DESIGN_PX (the 6" 300 dpi PocketBooks, e.g. Verse
+ * Pro and Verse Pro Color) and scaled to the actual screen with recap_px(), so
+ * the layout keeps its proportions on every model. On a 1072 px screen it
+ * returns n unchanged. */
+#define RECAP_DESIGN_PX 1072
+int recap_px(const recap_screen *s, int n);
 const PbrBookPosition *recap_selected_book(const recap_screen *s);
 /* "Working..." message below the header; input is ignored until recap_finish(). */
 void recap_busy(recap_screen *s, const char *msg);

@@ -73,6 +73,7 @@ typedef struct {
 
 typedef struct {
     int screen_w, screen_h, top;   /* top: first row below the status bar */
+    int scale;                     /* shorter screen side; see recap_px() */
     ifont *header_font, *title_font, *heading_font, *body_font, *small_font, *button_font;
     /* Icons, only from the firmware theme (GetResource); NULL when the theme
      * lacks one, and then nothing is drawn. Owned by InkView, never freed,

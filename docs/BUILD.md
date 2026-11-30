@@ -144,6 +144,33 @@ Binary: `build/StoryBack.app`, 5628 bytes, SHA-256 `34ce001edf682ecd54b380852de7
 - Execution, screen, touch, keys and closing on the physical B300. This build does not prove compatibility with the device.
 - Nothing has been installed on the PocketBook and `extensions.cfg` has not been touched.
 
+## Other models: B288 compatibility check (2026-11-30)
+
+`StoryBack.app` is built only with the B300 SDK. The monochrome Verse (PB629) and Verse Pro (PB634) belong to
+the B288 platform (community list from PocketBook's SDK 6.10 files; not an official statement). To check
+whether the same binary can load there, the official `SDK-B288-6.8.7z` (release `6.8` of
+`pocketbook/SDK_6.3.0`, 1301230510 bytes, SHA-256
+`b924fbeba90e9258854e910c2c29a3105e6fb9c6e0e6de4cb13a015be3fc23e2`; no digest is published) was downloaded and
+only its sysroot libraries and `inkview.h` were extracted. Nothing from it was executed.
+
+```bash
+bash tools/check-abi.sh <SDK-B288>/usr/arm-obreey-linux-gnueabi/sysroot
+```
+
+Results:
+- Every library the app needs exists with the same soname and file version: glibc 2.23, libcurl 7.82.0
+  (`libcurl.so.4.7.0`), SQLite (`libsqlite3.so.0.8.6`), FreeType (`libfreetype.so.6.13.0`) and `libinkview.so`.
+  The files are built separately for each platform (not byte-identical).
+- All 116 undefined symbols of the app (with their symbol versions) are defined there; the app needs glibc up
+  to `GLIBC_2.7`.
+- The libraries are ARMv7, VFPv3, softfp, like the app.
+- `inkview.h` is identical in both SDKs, so the constants and structures compiled into the app match.
+- The curl functions the app uses also exist in the SDK's OpenSSL variant of libcurl.
+
+Not verified: the B288 SDK ships no themes, so the theme icon names (`home`, `back`, `refresh`,
+`bw_menu_open_b`) are only known to exist in the B300 SDK themes. The SDK sysroot stands for firmware 6.8;
+newer firmware (6.10+) may change libraries. Nothing has been run on a B288 device.
+
 ## PC (host) tests
 
 Run in WSL: `bash tools/test-epub.sh` (builds in `build/tests-epub` and runs ctest: `epub`, `epub_probe`, `ai` and, if SQLite is available, `recap`). See `docs/ARCHITECTURE.md` (§2).
