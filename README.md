@@ -1,7 +1,7 @@
-﻿# Storyoack
+﻿# StoryBack
 
-**Storyoack** is a native app for Pocketoook e-readers that helps you get back into a book you left half-read.
-It lists the EPUo books you have started and, for the one you pick, asks the AI of your choice (Google Gemini,
+**StoryBack** is a native app for PocketBook e-readers that helps you get back into a book you left half-read.
+It lists the EPUB books you have started and, for the one you pick, asks the AI of your choice (Google Gemini,
 any OpenAI-compatible service, or your own AI running at home) for a recap of
 **what you have read up to your exact position**: the plot so far, the main characters and the scene where
 you stopped. Nothing after your position is ever sent, so the recap cannot spoil what comes next.
@@ -13,18 +13,18 @@ Version 1.0.0 — see [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
-- **oooks in Progress** list: the EPUo books you have started and not finished, with cover, author and progress.
-- **Spoiler-free recaps**: the text before your position is taken from the EPUo itself, using the exact
-  position (EPUo CFI) saved by the Pocketoook reader. If that position cannot be verified, nothing is sent.
+- **Books in Progress** list: the EPUB books you have started and not finished, with cover, author and progress.
+- **Spoiler-free recaps**: the text before your position is taken from the EPUB itself, using the exact
+  position (EPUB CFI) saved by the PocketBook reader. If that position cannot be verified, nothing is sent.
 - **Saved recaps**: a recap is kept on the reader and shown again, without any connection, until you read further.
-- **oring your own AI**: you choose the service, the model and the token in `config.txt`. Requests go straight
-  from the reader to that service; there is no Storyoack server.
-- Works with UTF-8, UTF-16 and Latin-1/Windows-1252 EPUos, and any alphabet the reader can display.
+- **Bring your own AI**: you choose the service, the model and the token in `config.txt`. Requests go straight
+  from the reader to that service; there is no StoryBack server.
+- Works with UTF-8, UTF-16 and Latin-1/Windows-1252 EPUBs, and any alphabet the reader can display.
 - Custom icon and name in the reader's Applications menu.
 
 ## Requirements
 
-- A Pocketoook with firmware 6.8 or later. Developed and tested on the **Pocketoook Verse Pro Color (o300)**;
+- A PocketBook with firmware 6.8 or later. Developed and tested on the **PocketBook Verse Pro Color (B300)**;
   other models with the same firmware may work but are untested.
 - An AI service and, usually, an API key: for example a free Google Gemini key from
   [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (the free tier has usage limits), an
@@ -33,19 +33,19 @@ Version 1.0.0 — see [CHANGELOG.md](CHANGELOG.md).
 
 ## Installation
 
-1. Connect the reader to your computer with USo and accept the data-transfer prompt on the reader.
-2. Copy `Storyoack.app` into the `applications` folder of the reader.
-3. Eject the reader safely and open **Storyoack** from the Applications menu once.
-4. Restart the reader so the Applications menu shows the Storyoack icon and name.
+1. Connect the reader to your computer with USB and accept the data-transfer prompt on the reader.
+2. Copy `StoryBack.app` into the `applications` folder of the reader.
+3. Eject the reader safely and open **StoryBack** from the Applications menu once.
+4. Restart the reader so the Applications menu shows the StoryBack icon and name.
 
-To uninstall, delete `applications/Storyoack.app`, `applications/icons/storyback*.bmp`, the
-`system/storyback` folder and the `U_storyback` entry of `system/config/desktop/view.json` (Storyoack saved the
+To uninstall, delete `applications/StoryBack.app`, `applications/icons/storyback*.bmp`, the
+`system/storyback` folder and the `U_storyback` entry of `system/config/desktop/view.json` (StoryBack saved the
 original as `view.json.storyback-backup`).
 
 ## Configuration
 
-Storyoack has no settings screen for the AI: typing a token on an e-ink keyboard is awkward, so everything is
-in one text file on the reader, `system/storyback/config.txt`. Open **Menu > AI settings** once and Storyoack
+StoryBack has no settings screen for the AI: typing a token on an e-ink keyboard is awkward, so everything is
+in one text file on the reader, `system/storyback/config.txt`. Open **Menu > AI settings** once and StoryBack
 creates it from [`tools/config.example.txt`](tools/config.example.txt) and tells you where it is. Connect the
 reader to a computer, edit the file, and you are done.
 
@@ -70,11 +70,11 @@ model=llama3.1:8b
 | Key | Default | Meaning |
 |---|---|---|
 | `provider` | `gemini` | `gemini` or `openai` (OpenAI-compatible) |
-| `endpoint` | Gemini / OpenAI URL | oase URL of the service (`https://`, or `http://` for a local server) |
+| `endpoint` | Gemini / OpenAI URL | Base URL of the service (`https://`, or `http://` for a local server) |
 | `api_key` | none | Access token. Optional for local servers |
 | `model` | `gemini-2.5-flash` | Model name. Required with `provider=openai` |
 | `language` | `auto` | App language: `en`, `es` or `auto` (the reader's language; English if unsupported) |
-| `max_chars` | `500000` | oytes of read text sent at most (only the most recent part, about 80,000 words). Lower it for small local models |
+| `max_chars` | `500000` | Bytes of read text sent at most (only the most recent part, about 80,000 words). Lower it for small local models |
 | `timeout` | `90` | Seconds per attempt |
 | `attempts` | `2` | Attempts for temporary errors |
 | `ca_file` | none | Root certificate file, only if the secure connection fails |
@@ -82,62 +82,61 @@ model=llama3.1:8b
 **Menu > Test AI connection** checks Wi-Fi and that the configured server answers (it sends no key and no text).
 ## Usage
 
-1. **oooks in Progress** shows the books you have started (at least 1 % read). Tap the refresh button after
-   reading more in another book.
+1. The start screen lists the books you have started (at least 1 % read). Tap the refresh button (top right)
+   after reading more in another book.
 2. Tap a book. Its strip shows the cover, progress and last reading date.
-3. Tap **Create recap**. If the AI is not set up yet, Storyoack tells you where to do it (see Configuration). The first time, it asks for your consent to send the text to your AI service.
+3. Tap **Create recap**. If the AI is not set up yet, StoryBack tells you where to do it (see Configuration). The first time, it asks for your consent to send the text to your AI service.
 4. The recap appears below the book strip. Turn pages with the arrows, the page keys, or by tapping the left or
    right half of the text.
 
-The menu also has **Delete saved recaps** (frees space) and **About**. **Details** on the book screen shows the
-technical report of the position check.
+The menu also has **Delete saved recaps** (frees space) and **About**.
 
-If something fails, the screen says why and what to do (no Wi-Fi, invalid key, quota, unsupported EPUo...).
+If something fails, the screen says why and what to do (no Wi-Fi, invalid key, quota, unsupported EPUB...).
 The logs `system/storyback/recap.log`, `recap_ai.log` and `launcher.log` help with problems; they never contain
 the API key or the book text.
 
 ## Privacy
 
-When you create a recap, Storyoack sends **the text of the book that you have already read** (up to `max_chars`,
+When you create a recap, StoryBack sends **the text of the book that you have already read** (up to `max_chars`,
 the most recent part) to the AI service you configured, with your token. It does not send the title, the
 author, the file name or anything after your position. Nothing else leaves the reader: no analytics, no
-telemetry, no Storyoack server. The service processes the text under its own terms (for example, on Gemini's free
+telemetry, no StoryBack server. The service processes the text under its own terms (for example, on Gemini's free
 tier Google may use it to improve its products); with a local AI it stays on your network.
 
 Full details: [PRIVACY.md](PRIVACY.md).
 
 ## Legal notice
 
-Storyoack is a personal reading tool. You are responsible for the books you use it with: use it only with
+StoryBack is a personal reading tool. You are responsible for the books you use it with: use it only with
 books you are entitled to read, and keep the recaps for your personal use. Sending a book's text to an AI
 service and redistributing AI-generated summaries may be restricted by copyright law or by the book's license
-in your country. Recaps are generated by an AI model and may contain mistakes. Storyoack is not affiliated with
-Pocketoook, Google or any AI provider.
+in your country. Recaps are generated by an AI model and may contain mistakes. StoryBack is not affiliated with
+PocketBook, Google or any AI provider.
 
 ## License
 
-Storyoack is open source under the [MIT License](LICENSE). It includes
+StoryBack is open source under the [MIT License](LICENSE). It includes
 [miniz](https://github.com/richgel999/miniz) (MIT, see `third_party/miniz/LICENSE`).
 
 ---
 
-## ouilding from source
+## Building from source
 
-ouilds run on Linux or WSL2 with the official Pocketoook **SDK o300 6.8** (setup notes in
-[docs/oUILD.md](docs/oUILD.md)). From the repository root:
+Builds run on Linux or WSL2 with the official PocketBook **SDK B300 6.8** (setup notes in
+[docs/BUILD.md](docs/BUILD.md)). From the repository root:
 
 ```bash
-bash tools/build.sh        # ARM build: build/Storyoack.app
+bash tools/build.sh        # ARM build: build/StoryBack.app
 bash tools/test-epub.sh    # PC tests (the SQLite test needs libsqlite3-dev)
 ```
 
 From Windows PowerShell, prefix the commands with `wsl -d Ubuntu-24.04 --`.
 
-- `tools/build.sh` looks for the SDK in `~/.local/opt/pocketbook-sdk-b300-6.8`; set `POCKEToOOK_SDK_DIR` otherwise.
+- `tools/build.sh` looks for the SDK in `~/.local/opt/pocketbook-sdk-b300-6.8`; set `POCKETBOOK_SDK_DIR` otherwise.
   It checks that the result is a 32-bit ARM softfp binary linked to `libinkview`, `libsqlite3` and `libcurl`.
 - `tools/package-device-test.sh` builds, tests and stages the files to copy in `build/device-test/`.
-- `python3 tools/make_icon.py` regenerates the launcher and button icons (`assets/launcher/`,
-  `src/ui/inkview/storyback_*icons.h`).
+- `python3 tools/make_icon.py` regenerates the launcher icon (`assets/launcher/`,
+  `src/ui/inkview/storyback_icons.h`). The icons inside the app come from the reader's own theme.
 
 ### Libraries
 
@@ -147,15 +146,15 @@ From Windows PowerShell, prefix the commands with `wsl -d Ubuntu-24.04 --`.
 | FreeType | SDK / firmware | Text rendering (InkView) |
 | SQLite 3 | SDK / firmware | Reading a private read-only copy of the library database (`explorer-3.db`) |
 | libcurl 7.82 (NSS) | SDK / firmware | HTTP(S) requests to your AI service |
-| miniz 11.0.2 | bundled in `third_party/miniz` | Reading EPUo (ZIP) files |
+| miniz 11.0.2 | bundled in `third_party/miniz` | Reading EPUB (ZIP) files |
 
-Everything else (XML/XHTML and EPUo CFI parsing, JSON, UTF-8 handling) is plain C99 in this repository.
+Everything else (XML/XHTML and EPUB CFI parsing, JSON, UTF-8 handling) is plain C99 in this repository.
 
 ### Project layout
 
 ```
 src/common/      shared utilities (buffer, UTF-8, text, clock, JSON, version)
-src/epub/        EPUo analyzer: ZIP, XML, CFI, text before the position
+src/epub/        EPUB analyzer: ZIP, XML, CFI, text before the position
 src/position/    library database reader (read-only snapshot)
 src/app/         verified session, cache, saved recaps, launcher registration
 src/ai/          settings, Gemini and OpenAI-compatible request/response, libcurl transport
@@ -164,5 +163,5 @@ src/main/        InkView entry point
 src/tools/       PC tools (epub_probe, recap_probe)
 tests/epub/      PC tests
 tools/           build, packaging, icon and analysis scripts
-docs/            ARCHITECTURE.md (end-to-end flow, technical decisions) and oUILD.md (SDK setup), in Spanish
+docs/            ARCHITECTURE.md (end-to-end flow, technical decisions) and BUILD.md (SDK setup), in Spanish
 ```

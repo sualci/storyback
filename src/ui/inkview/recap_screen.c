@@ -12,11 +12,9 @@
 #include "app/pbr_recap_store.h"
 #include "common/pbr_version.h"
 #include "ui/inkview/recap_internal.h"
-#include "ui/inkview/storyback_ui_icons.h"
 
 #define MARGIN 28
-#define TITLE_ROW_H 72   /* screen title row: [back] Title [refresh] */
-#define ICON_BTN 96      /* touch width of an icon button */
+#define ICON_BTN 96      /* touch width of a header icon button */
 #define FOOTER_H 72
 #define ROW_H 230        /* one book in the list (minimum; rows grow to fill the page) */
 #define CHEVRON_W 56     /* ">" at the end of each list row */
@@ -69,16 +67,21 @@ static const char *book_author(const PbrBookPosition *b)
     return b->author[0] ? b->author : pbr_tr(PBR_S_UNKNOWN_AUTHOR);
 }
 
-static ibitmap *make_icon(const unsigned char *pixels)
+/* Icons come only from the firmware theme. The names are not public API and
+ * may change with the firmware: a missing one is simply not drawn (its touch
+ * area and keys still work). */
+static ibitmap *theme_icon(const char *name)
 {
-    const int n = STORYBACK_UI_ICON_SIZE;
-    ibitmap *b = (ibitmap *)malloc(sizeof(ibitmap) + (size_t)(n * n));
-    if (!b) return NULL;
-    b->width = b->height = (unsigned short)n;
-    b->depth = 8;
-    b->scanline = (unsigned short)n;
-    memcpy(b->data, pixels, (size_t)(n * n));
-    return b;
+    return IsResourcePresent(name) ? GetResource(name, NULL) : NULL;
+}
+
+/* Left-right mirrored copy of a theme icon (the theme has no ">" matching
+ * its "<" chevron). The copy is ours and is freed on exit. */
+static ibitmap *mirrored_icon(const ibitmap *b)
+{
+    ibitmap *m = b ? CopyBitmap(b) : NULL;
+    if (m) MirrorBitmap(m, XMIRROR);
+    return m;
 }
 
 /* ---------- drawing primitives ---------- */
@@ -89,31 +92,17 @@ static int dp(const recap_screen *s, int n)
     return (n * s->screen_w + 316) / 632;
 }
 
-/* BetterStats' home icon: a solid house (triangle roof, square body) with a
- * white door, centered on (cx, cy). */
-static void draw_home_icon(const recap_screen *s, int cx, int cy)
-{
-    const int w = dp(s, 24), roof = dp(s, 10), top = cy - w / 2;
-    int i;
-    for (i = 0; i < roof; i++) {
-        int half = (i + 1) * w / (2 * roof);
-        FillArea(cx - half, top + i, 2 * half, 1, BLACK);
-    }
-    FillArea(cx - w / 2 + dp(s, 3), top + roof, w - dp(s, 6), w - roof, BLACK);
-    FillArea(cx - dp(s, 3), cy + dp(s, 4), dp(s, 6), dp(s, 8), WHITE);
-}
-
-/* BetterStats' menu icon: three thin horizontal bars centered on (cx, cy). */
-static void draw_menu_icon(const recap_screen *s, int cx, int cy)
-{
-    const int w = dp(s, 18), th = dp(s, 2), gap = dp(s, 5);
-    int k;
-    for (k = -1; k <= 1; k++) FillArea(cx - w / 2, cy + k * (th + gap) - th / 2, w, th, BLACK);
-}
-
+/* Draws `icon` centered in `r`. An icon larger than `r` (theme icons carry
+ * white padding around the glyph) is cropped to its centered part, never
+ * scaled, so its thin strokes stay sharp on e-ink. */
 static void draw_icon(const ibitmap *icon, const recap_rect *r)
 {
-    if (icon) DrawBitmap(r->x + (r->w - icon->width) / 2, r->y + (r->h - icon->height) / 2, icon);
+    int bw, bh;
+    if (!icon) return;
+    bw = icon->width < r->w ? icon->width : r->w;
+    bh = icon->height < r->h ? icon->height : r->h;
+    DrawBitmapArea(r->x + (r->w - bw) / 2, r->y + (r->h - bh) / 2, icon,
+                   (icon->width - bw) / 2, (icon->height - bh) / 2, bw, bh);
 }
 
 static void draw_button(const recap_rect *r, ifont *font, const char *label, int filled)
@@ -145,34 +134,52 @@ static void draw_cover(const ibitmap *bm, int x, int y, int w, int h, ifont *fon
     DrawTextRect(x + 8, y + 8, w - 16, h - 16, title, ALIGN_CENTER | VALIGN_MIDDLE | DOTS);
 }
 
-/* App header: [home] StoryBack [menu], with a rule below. */
+/* Places the header buttons for the current view, packed with no gaps:
+ *   LIST: [home] StoryBack [refresh][menu]
+ *   BOOK: [back][home] StoryBack [menu]
+ * A button that the view does not show gets an empty rect (never hit). */
+static void layout_header(recap_screen *s)
+{
+    const recap_rect *h = &s->header;
+    const recap_rect none = make_rect(0, 0, 0, 0);
+    int left = 0, right = s->screen_w;
+
+    if (s->view == VIEW_BOOK) {
+        s->back_button = make_rect(left, h->y, ICON_BTN, h->h);
+        left += ICON_BTN;
+    } else {
+        s->back_button = none;
+    }
+    s->home_button = make_rect(left, h->y, ICON_BTN, h->h);
+    right -= ICON_BTN;
+    s->menu_button = make_rect(right, h->y, ICON_BTN, h->h);
+    if (s->view == VIEW_LIST) {
+        right -= ICON_BTN;
+        s->refresh_button = make_rect(right, h->y, ICON_BTN, h->h);
+    } else {
+        s->refresh_button = none;
+    }
+}
+
+/* App header (see layout_header), with a rule below. The title stays centered
+ * on the screen, clear of the wider of the two button groups. */
 static void draw_header(recap_screen *s)
 {
     const recap_rect *h = &s->header;
-    draw_home_icon(s, dp(s, 28), h->y + h->h / 2);
-    draw_menu_icon(s, s->screen_w - dp(s, 28), h->y + h->h / 2);
-    SetFont(s->header_font, BLACK);
-    DrawTextRect(h->x + ICON_BTN, h->y, h->w - 2 * ICON_BTN, h->h, STORYBACK_NAME,
-                 ALIGN_CENTER | VALIGN_MIDDLE);
-    FillArea(0, h->y + h->h - 2, s->screen_w, 2, BLACK);
-}
+    const recap_rect *buttons[] = {&s->back_button, &s->home_button, &s->refresh_button, &s->menu_button};
+    ibitmap *icons[] = {s->icon_back, s->icon_home, s->icon_refresh, s->icon_menu};
+    int left, right, side;
+    size_t i;
 
-/* Screen title row: optional [back] arrow, the title, optional [refresh]. */
-static void draw_title_row(recap_screen *s, const char *title, int with_back, int with_refresh)
-{
-    const recap_rect *r = &s->title_row;
-    int x = r->x, w = r->w;
-    if (with_back) {
-        draw_icon(s->icon_back, &s->back_button);
-        x = s->back_button.x + s->back_button.w + 4;
-        w = r->x + r->w - x;
-    }
-    if (with_refresh) {
-        draw_icon(s->icon_refresh, &s->refresh_button);
-        w = s->refresh_button.x - x - 8;
-    }
-    SetFont(s->title_font, BLACK);
-    DrawTextRect(x, r->y, w, r->h, title, ALIGN_LEFT | VALIGN_MIDDLE | DOTS);
+    layout_header(s);
+    for (i = 0; i < sizeof buttons / sizeof buttons[0]; i++)
+        if (buttons[i]->w > 0) draw_icon(icons[i], buttons[i]);
+    left = s->home_button.x + s->home_button.w;
+    right = s->screen_w - (s->refresh_button.w > 0 ? s->refresh_button.x : s->menu_button.x);
+    side = left > right ? left : right;
+    SetFont(s->header_font, BLACK);
+    DrawTextRect(side, h->y, h->w - 2 * side, h->h, STORYBACK_NAME, ALIGN_CENTER | VALIGN_MIDDLE);
+    FillArea(0, h->y + h->h - 1, s->screen_w, 1, BLACK); /* 1 px, like the status bar's */
 }
 
 /* Footer: [<]  label  [>]; arrows only when there is somewhere to go. With
@@ -276,8 +283,6 @@ static void draw_list(recap_screen *s)
     int i, y = s->list_top, first, pages = list_pages(s), pad = (s->row_h - ROW_H) / 2;
     char line[96];
 
-    draw_title_row(s, pbr_tr(PBR_S_TITLE_LIST), 0, 1);
-    FillArea(MARGIN, y - 8, s->screen_w - 2 * MARGIN, 1, DGRAY);
     if (s->book_count == 0) {
         SetFont(s->body_font, BLACK);
         DrawTextRect(MARGIN + 20, y + 80, s->screen_w - 2 * MARGIN - 40, 500,
@@ -315,7 +320,6 @@ static void draw_list(recap_screen *s)
     }
     /* Footer on every list: how many books there are and which page this is, so
      * it is clear when more books follow. */
-    FillArea(MARGIN, s->footer_prev.y - 6, s->screen_w - 2 * MARGIN, 1, DGRAY);
     if (s->book_count > 0) {
         if (pages > 1)
             snprintf(line, sizeof line, pbr_tr(PBR_S_LIST_PAGE_BOOKS), s->list_page + 1, pages, s->book_count);
@@ -380,9 +384,8 @@ static void draw_strip(recap_screen *s, const PbrBookPosition *b)
     if (date[0]) {
         snprintf(line, sizeof line, pbr_tr(PBR_S_LAST_READ), date);
         SetFont(s->small_font, DGRAY);
-        DrawTextRect(tx, y, s->details_button.x - tx - 8, 32, line, ALIGN_LEFT | VALIGN_TOP | DOTS);
+        DrawTextRect(tx, y, tw, 32, line, ALIGN_LEFT | VALIGN_TOP | DOTS);
     }
-    draw_button(&s->details_button, s->small_font, pbr_tr(PBR_S_BTN_DETAILS), 0);
 }
 
 static void draw_recap_ready(recap_screen *s, const PbrBookPosition *b)
@@ -442,20 +445,9 @@ static void draw_book(recap_screen *s)
 {
     const PbrBookPosition *b = recap_selected_book(s);
     if (!b) return;
-    draw_title_row(s, pbr_tr(PBR_S_TITLE_BOOK), 1, 0);
     draw_strip(s, b);
     if (s->state == RECAP_READY) draw_recap_ready(s, b);
     else draw_recap_prompt(s);
-}
-
-/* ---------- DETAILS ---------- */
-
-static void draw_details(recap_screen *s)
-{
-    draw_title_row(s, pbr_tr(PBR_S_TITLE_DETAILS), 1, 0);
-    SetFont(s->small_font, BLACK);
-    DrawTextRect(MARGIN, s->list_top, s->screen_w - 2 * MARGIN, s->footer_prev.y - 20 - s->list_top, s->text,
-                 ALIGN_LEFT | VALIGN_TOP);
 }
 
 /* ---------- main draw ---------- */
@@ -467,7 +459,6 @@ void recap_redraw(recap_screen *s, int full)
     switch (s->view) {
         case VIEW_LIST: draw_list(s); break;
         case VIEW_BOOK: draw_book(s); break;
-        case VIEW_DETAILS: draw_details(s); break;
     }
     DrawPanel(NULL, "", NULL, -1); /* firmware status bar: clock, battery, Wi-Fi */
     if (full)
@@ -506,34 +497,32 @@ void recap_screen_init(recap_screen *s)
     s->body_font = OpenFont(family, 30, 1);
     s->small_font = OpenFont(family, 26, 1);
     s->button_font = OpenFont(bold, 32, 1);
-    s->icon_refresh = make_icon(storyback_ui_refresh);
-    s->icon_back = make_icon(storyback_ui_back);
-    s->icon_prev = make_icon(storyback_ui_prev);
-    s->icon_next = make_icon(storyback_ui_next);
+    s->icon_home = theme_icon("home");
+    s->icon_menu = theme_icon("bw_menu_open_b"); /* full-size bars; "ci_menu" is half as big */
+    s->icon_refresh = theme_icon("refresh");
+    s->icon_back = theme_icon("back");
+    s->icon_prev = s->icon_back;                 /* the same "<" chevron everywhere */
+    s->icon_next = mirrored_icon(s->icon_back);
 
     header_h = dp(s, 58); /* BetterStats' header height: roomy, icons not squeezed */
     s->header = make_rect(0, s->top, w, header_h);
-    s->home_button = make_rect(0, s->top, ICON_BTN, header_h);
-    s->menu_button = make_rect(w - ICON_BTN, s->top, ICON_BTN, header_h);
-    s->title_row = make_rect(MARGIN, s->top + header_h + 4, w - 2 * MARGIN, TITLE_ROW_H);
-    s->back_button = make_rect(MARGIN - 20, s->title_row.y, ICON_BTN, TITLE_ROW_H);
-    s->refresh_button = make_rect(w - MARGIN + 20 - ICON_BTN, s->title_row.y, ICON_BTN, TITLE_ROW_H);
+    layout_header(s); /* button rects follow the view; redone on every draw */
+    /* Breathing room between the header rule and the screen content. */
+    s->content_top = s->top + header_h + dp(s, 10);
 
     footer_y = s->screen_h - FOOTER_H - 16;
     s->footer_prev = make_rect(MARGIN, footer_y, 160, FOOTER_H);
     s->footer_next = make_rect(w - MARGIN - 160, footer_y, 160, FOOTER_H);
     s->footer_mid = make_rect(MARGIN + 160, footer_y, w - 2 * MARGIN - 320, FOOTER_H);
 
-    s->list_top = s->title_row.y + TITLE_ROW_H + 12;
+    s->list_top = s->content_top;
     s->rows_per_page = (footer_y - 12 - s->list_top) / ROW_H;
     if (s->rows_per_page < 1) s->rows_per_page = 1;
     /* Spread the leftover height over the rows: no blank band above the footer. */
     s->row_h = (footer_y - 12 - s->list_top) / s->rows_per_page;
     if (s->row_h < ROW_H) s->row_h = ROW_H;
 
-    s->strip = make_rect(MARGIN, s->list_top, w - 2 * MARGIN, STRIP_H);
-    s->details_button = make_rect(s->strip.x + s->strip.w - STRIP_PAD - 170,
-                                  s->strip.y + s->strip.h - STRIP_PAD - 56, 170, 56);
+    s->strip = make_rect(MARGIN, s->content_top, w - 2 * MARGIN, STRIP_H);
     below_strip = s->strip.y + s->strip.h;
     s->recap_title_row = make_rect(MARGIN, below_strip + 20, w - 2 * MARGIN, 56);
     s->content = make_rect(MARGIN, s->recap_title_row.y + s->recap_title_row.h + 20, w - 2 * MARGIN, 0);
@@ -567,14 +556,8 @@ static void go_to_list(recap_screen *s)
 
 static void go_back(recap_screen *s)
 {
-    switch (s->view) {
-        case VIEW_LIST: CloseApp(); return;
-        case VIEW_BOOK: go_to_list(s); return;
-        case VIEW_DETAILS:
-            s->view = VIEW_BOOK;
-            recap_redraw(s, 1);
-            return;
-    }
+    if (s->view == VIEW_LIST) CloseApp();
+    else go_to_list(s);
 }
 
 static int page_move(recap_screen *s, int forward)
@@ -601,6 +584,7 @@ int recap_screen_pointer_up(recap_screen *s, int x, int y)
 {
     int row;
     if (s->busy) return 1;
+    layout_header(s); /* hit-test the buttons the current view shows */
 
     /* Header, the same on every screen. Home leaves the book screens; on the
      * list (the app's start screen) it closes the app. */
@@ -613,7 +597,7 @@ int recap_screen_pointer_up(recap_screen *s, int x, int y)
         recap_open_menu(s);
         return 1;
     }
-    if (s->view != VIEW_LIST && in_rect(&s->back_button, x, y)) {
+    if (in_rect(&s->back_button, x, y)) {
         go_back(s);
         return 1;
     }
@@ -634,10 +618,6 @@ int recap_screen_pointer_up(recap_screen *s, int x, int y)
             recap_finish(s);
             return 1;
         case VIEW_BOOK:
-            if (in_rect(&s->details_button, x, y)) {
-                recap_show_details(s);
-                return 1;
-            }
             if (s->state != RECAP_READY) {
                 if (!in_rect(&s->primary_button, x, y)) return 0;
                 recap_create(s);
@@ -646,8 +626,6 @@ int recap_screen_pointer_up(recap_screen *s, int x, int y)
             if (in_rect(&s->footer_prev, x, y)) return page_move(s, 0);
             if (in_rect(&s->footer_next, x, y)) return page_move(s, 1);
             if (in_rect(&s->content, x, y)) return page_move(s, x >= s->screen_w / 2);
-            return 0;
-        case VIEW_DETAILS:
             return 0;
     }
     return 0;
@@ -678,17 +656,14 @@ int recap_screen_key_up(recap_screen *s, int key)
 
 void recap_screen_destroy(recap_screen *s)
 {
-    ibitmap **icons[] = {&s->icon_refresh, &s->icon_back, &s->icon_prev,
-                         &s->icon_next};
     ifont **fonts[] = {&s->header_font, &s->title_font, &s->heading_font, &s->body_font, &s->small_font,
                        &s->button_font};
     size_t i;
     free_thumbs(s);
     free_cover(s);
-    for (i = 0; i < sizeof icons / sizeof icons[0]; i++) {
-        free(*icons[i]);
-        *icons[i] = NULL;
-    }
+    free(s->icon_next); /* our mirrored copy */
+    /* Theme bitmaps belong to InkView: drop them without freeing. */
+    s->icon_home = s->icon_menu = s->icon_refresh = s->icon_back = s->icon_prev = s->icon_next = NULL;
     for (i = 0; i < sizeof fonts / sizeof fonts[0]; i++) {
         if (*fonts[i]) CloseFont(*fonts[i]);
         *fonts[i] = NULL;

@@ -39,8 +39,6 @@ void recap_register_launcher(void);
 void recap_load_saved(recap_screen *s);
 /* "Create recap" / "Try again": AI settings check, consent, Wi-Fi, request. */
 void recap_create(recap_screen *s);
-/* "Details": re-verifies the position and shows the technical report. */
-void recap_show_details(recap_screen *s);
 /* Menu > Test connection (no API key needed). */
 void recap_test_connection(recap_screen *s);
 

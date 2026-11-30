@@ -6,13 +6,13 @@
 #include "app/pbr_recap_session.h"
 
 /* StoryBack UI. Every screen shows the firmware status bar, then the app
- * header ([home] StoryBack [menu]), then a title row and the content:
- *  - LIST:    "In progress": unfinished EPUBs already started (cover, title,
- *             author, % read), from explorer-3.db (read-only snapshot).
- *  - BOOK:    a strip with the book data, and below it the saved recap of the
- *             current position (paginated), or the button to create it, or
- *             the last error with a retry button.
- *  - DETAILS: technical report of the position check (CFI, XHTML, offsets).
+ * header, packed for each view with no gaps (LIST: [home] StoryBack
+ * [refresh][menu]; BOOK: [back][home] StoryBack [menu]) and the content:
+ *  - LIST: unfinished EPUBs already started (cover, title, author, % read),
+ *          from explorer-3.db (read-only snapshot).
+ *  - BOOK: a strip with the book data, and below it the saved recap of the
+ *          current position (paginated), or the button to create it, or the
+ *          last error with a retry button.
  * All logic lives in src/app, src/position and src/ai. The UI itself is split
  * into recap_screen.c (views and input), recap_layout.c (recap pagination),
  * recap_actions.c (verification, AI call, logs) and recap_menu.c (header
@@ -55,7 +55,7 @@ typedef struct {
     int x, y, w, h;
 } recap_rect;
 
-typedef enum { VIEW_LIST = 0, VIEW_BOOK, VIEW_DETAILS } recap_view;
+typedef enum { VIEW_LIST = 0, VIEW_BOOK } recap_view;
 
 /* What the BOOK screen shows below the book strip. */
 typedef enum { RECAP_NONE = 0, RECAP_READY, RECAP_ERROR } recap_state;
@@ -74,16 +74,22 @@ typedef struct {
 typedef struct {
     int screen_w, screen_h, top;   /* top: first row below the status bar */
     ifont *header_font, *title_font, *heading_font, *body_font, *small_font, *button_font;
-    ibitmap *icon_refresh, *icon_back, *icon_prev, *icon_next;
+    /* Icons, only from the firmware theme (GetResource); NULL when the theme
+     * lacks one, and then nothing is drawn. Owned by InkView, never freed,
+     * except icon_next: our own mirrored copy of the theme's "back" chevron. */
+    ibitmap *icon_home, *icon_menu, *icon_refresh, *icon_back;
+    ibitmap *icon_prev, *icon_next;   /* "<" and ">" of the pager and list rows */
     recap_view view;
     const char *busy;          /* status text while working, NULL when idle */
 
     /* layout, shared by every screen */
-    recap_rect header, home_button, menu_button;
-    recap_rect title_row, back_button, refresh_button;
+    recap_rect header;
+    /* set per view by layout_header(); a hidden button has an empty rect */
+    recap_rect back_button, home_button, refresh_button, menu_button;
     recap_rect footer_prev, footer_mid, footer_next;
+    int content_top;           /* first row below the header */
     /* BOOK */
-    recap_rect strip, details_button, recap_title_row, content, primary_button;
+    recap_rect strip, recap_title_row, content, primary_button;
     /* LIST */
     int list_top, rows_per_page, row_h;
 
@@ -103,7 +109,7 @@ typedef struct {
     long long saved_created;   /* when the shown recap was made */
     char error_title[120], error_hint[400], error_detail[300];
 
-    /* verification / DETAILS */
+    /* position verification; `text` is the technical report written to recap.log */
     PbrRecapSession session;
     PbrRecapReport report;
     char text[4096];

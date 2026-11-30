@@ -33,7 +33,7 @@ Everything is stored in `system/storyback/` on the reader's internal memory:
 | `config.txt` | Your settings, including the **API key in plain text** |
 | `consent` | The server you accepted sending text to |
 | `recaps/<book id>.txt` | Saved recaps (the recap text and the reading position, never the book text) |
-| `extract.cache` | Position check cache: book ids, file sizes and the last ~700 bytes of text before your position (shown in Details) |
+| `extract.cache` | Position check cache: book ids, file sizes and the last ~700 bytes of text before your position |
 | `recap.log` | Last position check (technical) |
 | `recap_ai.log` | Request metadata: server, model, status, sizes and token counts. The key appears only masked (first and last 4 characters) |
 | `launcher.log` | Result of registering the icon in the Applications menu |

@@ -52,8 +52,8 @@ static void now_string(char *buf, size_t n)
     strftime(buf, n, "%Y-%m-%d %H:%M:%S", localtime(&now));
 }
 
-/* Report of the last position check. Never contains the API key or book text
- * beyond the short tail shown in Technical details. */
+/* Report of the last position check (pbr_recap_format). Never contains the API
+ * key; of the book text, only the short tail kept by the position check. */
 static void write_log(const recap_screen *s, int saved)
 {
     char when[32];
@@ -180,13 +180,6 @@ static int verify_selected(recap_screen *s)
     pbr_recap_format(&s->report, s->text, sizeof s->text);
     write_log(s, saved);
     return s->report.ok;
-}
-
-void recap_show_details(recap_screen *s)
-{
-    verify_selected(s);
-    s->view = VIEW_DETAILS;
-    recap_finish(s);
 }
 
 /* ---------- network ---------- */

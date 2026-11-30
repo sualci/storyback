@@ -23,8 +23,11 @@ First version, not released yet (it will be 1.0.0).
 - Saved recaps per book, shown offline until you read further; **Delete saved recaps** in the menu.
 - Consent dialog before the first text is sent, remembered per server.
 - Clear error messages for Wi-Fi, API key, quota, connection, unsupported or DRM-protected EPUBs and
-  unverifiable positions; technical **Details** screen.
+  unverifiable positions.
 - Firmware status bar and app header (home, title, menu, refresh) on every screen.
 - Custom icon and title in the Applications menu (`view.json`, with backup).
+- Every icon in the app (back, home, menu, refresh and the page and list arrows) comes from the reader's own
+  theme, so it matches the rest of the system. The header shows only the buttons each screen needs, with no gaps:
+  home, refresh and menu on the list; back, home and menu on the book screen.
 - EPUB support for UTF-8, UTF-16 and Latin-1/Windows-1252 documents.
 - English user interface; README, privacy notes and MIT license.
