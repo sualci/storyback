@@ -141,8 +141,12 @@ static void draw_cover(const recap_screen *s, const ibitmap *bm, int x, int y, i
 {
     const int pad = px(s, 8);
     if (bm) {
-        int bx = x + (w - (int)bm->width) / 2, by = y + (h - (int)bm->height) / 2;
-        DrawBitmap(bx < x ? x : bx, by < y ? y : by, bm);
+        const int bx = x + (w - (int)bm->width) / 2, by = y + (h - (int)bm->height) / 2;
+        const int cx = bx < x ? x : bx, cy = by < y ? y : by;
+        DrawBitmap(cx, cy, bm);
+        /* In dark mode the firmware inverts the whole screen: a cover inverted
+         * here first is shown the right way round, not as a negative. */
+        if (IvGetScreenModeInversion()) InvertArea(cx, cy, bm->width, bm->height);
         return;
     }
     /* Placeholder: grey card with the title. */
@@ -527,6 +531,10 @@ void recap_screen_init(recap_screen *s)
 
     memset(s, 0, sizeof *s);
     s->selected = -1;
+    /* Follow the reader's dark mode like the firmware's own apps: the firmware
+     * then inverts the whole screen (backgrounds, text, theme icons). Only the
+     * covers need care, see draw_cover(). */
+    IvSetAppCapability(IvGetAppCapability() | APP_CAPABILITY_SUPPORT_SCREEN_INVERSION);
     SetPanelType(PANEL_ENABLED);
     s->screen_w = w = ScreenWidth();
     /* Shorter side of the whole screen, so the scale does not depend on the

@@ -28,6 +28,12 @@ static int recap_handler(int type, int par1, int par2)
         return 0;
     }
 
+    /* Dark mode switched on or off: the covers are drawn the other way round. */
+    if (type == EVT_SCREEN_INVERSION_MODE_CHANGED) {
+        recap_screen_show(&g_screen);
+        return 0;
+    }
+
     if (type == EVT_POINTERDOWN) {
         return recap_screen_pointer_down(&g_screen, par1, par2);
     }
