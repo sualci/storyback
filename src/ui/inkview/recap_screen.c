@@ -3,6 +3,7 @@
  * and the header menu in recap_menu.c. */
 #include "ui/inkview/recap_screen.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,9 +26,8 @@
 #define STRIP_PAD 16
 #define COVER_W 160
 #define BUTTON_H 110
-#define LOGO_W 106       /* start screen: launcher icon, at its own size on 1072 px */
-#define LOGO_H 128
-#define LOGO_GAP 24      /* between the logo and the app name */
+#define LOGO 122         /* start screen: logo size, the largest embedded launcher icon */
+#define LOGO_GAP 24      /* start screen: between the logo and the app name */
 #define SPLASH_FONT 64
 
 /* ---------- helpers ---------- */
@@ -154,30 +154,19 @@ static void draw_cover(const recap_screen *s, const ibitmap *bm, int x, int y, i
 
 /* Places the header buttons for the current view, packed with no gaps:
  *   LIST: [home] StoryBack [refresh][menu]
- *   BOOK: [back][home] StoryBack [menu]
+ *   BOOK: [back] StoryBack [menu]
  * A button that the view does not show gets an empty rect (never hit). */
 static void layout_header(recap_screen *s)
 {
     const recap_rect *h = &s->header;
     const recap_rect none = make_rect(0, 0, 0, 0);
-    const int bw = px(s, ICON_BTN);
-    int left = 0, right = s->screen_w;
+    const int bw = px(s, ICON_BTN), list = s->view == VIEW_LIST;
+    const recap_rect first = make_rect(0, h->y, bw, h->h);
 
-    if (s->view == VIEW_BOOK) {
-        s->back_button = make_rect(left, h->y, bw, h->h);
-        left += bw;
-    } else {
-        s->back_button = none;
-    }
-    s->home_button = make_rect(left, h->y, bw, h->h);
-    right -= bw;
-    s->menu_button = make_rect(right, h->y, bw, h->h);
-    if (s->view == VIEW_LIST) {
-        right -= bw;
-        s->refresh_button = make_rect(right, h->y, bw, h->h);
-    } else {
-        s->refresh_button = none;
-    }
+    s->home_button = list ? first : none;
+    s->back_button = list ? none : first;
+    s->menu_button = make_rect(s->screen_w - bw, h->y, bw, h->h);
+    s->refresh_button = list ? make_rect(s->screen_w - 2 * bw, h->y, bw, h->h) : none;
 }
 
 /* App header (see layout_header), with a rule below. The title stays centered
@@ -193,7 +182,7 @@ static void draw_header(recap_screen *s)
     layout_header(s);
     for (i = 0; i < sizeof buttons / sizeof buttons[0]; i++)
         if (buttons[i]->w > 0) draw_icon(icons[i], buttons[i]);
-    left = s->home_button.x + s->home_button.w;
+    left = s->home_button.w + s->back_button.w; /* one of them, at the left edge */
     right = s->screen_w - (s->refresh_button.w > 0 ? s->refresh_button.x : s->menu_button.x);
     side = left > right ? left : right;
     SetFont(s->header_font, BLACK);
@@ -221,10 +210,11 @@ static void clear_screen(recap_screen *s)
 }
 
 /* Start screen, like an app being launched: the logo and the app name
- * centered on one row, and below it what is being done. */
+ * centered on one row, and below it what is being done. The logo is drawn at
+ * its own size (the embedded one closest to LOGO), so it stays sharp. */
 static void draw_splash(recap_screen *s, const char *msg)
 {
-    const int lw = s->logo ? px(s, LOGO_W) : 0, lh = px(s, LOGO_H);
+    const int lw = s->logo ? s->logo->width : 0, lh = s->logo ? s->logo->height : px(s, SPLASH_FONT);
     const int gap = s->logo ? px(s, LOGO_GAP) : 0, m = px(s, MARGIN);
     int tw, x, y;
 
@@ -232,10 +222,7 @@ static void draw_splash(recap_screen *s, const char *msg)
     tw = StringWidth(STORYBACK_NAME);
     x = (s->screen_w - lw - gap - tw) / 2;
     y = (s->screen_h - lh) / 2;
-    if (s->logo) {
-        if (lw == s->logo->width && lh == s->logo->height) DrawBitmap(x, y, s->logo);
-        else StretchBitmap(x, y, lw, lh, s->logo, 0);
-    }
+    if (s->logo) DrawBitmap(x, y, s->logo);
     DrawTextRect(x + lw + gap, y, s->screen_w - (x + lw + gap), lh, STORYBACK_NAME, ALIGN_LEFT | VALIGN_MIDDLE);
     SetFont(s->body_font, DGRAY);
     DrawTextRect(m, y + lh + px(s, 48), s->screen_w - 2 * m, px(s, 80), msg, ALIGN_CENTER | VALIGN_TOP);
@@ -558,7 +545,7 @@ void recap_screen_init(recap_screen *s)
     s->small_font = OpenFont(family, px(s, 26), 1);
     s->button_font = OpenFont(bold, px(s, 32), 1);
     s->splash_font = OpenFont(bold, px(s, SPLASH_FONT), 1);
-    s->logo = recap_app_logo();
+    s->logo = recap_app_logo(px(s, LOGO));
     s->icon_home = theme_icon("home");
     s->icon_menu = theme_icon("bw_menu_open_b"); /* full-size bars; "ci_menu" is half as big */
     s->icon_refresh = theme_icon("refresh");
@@ -638,9 +625,21 @@ static void go_to_list(recap_screen *s)
     recap_redraw(s, 1);
 }
 
+/* Closing is so quick that a touched icon (home on the list) would never get
+ * to show it was pressed: wait until its inverted disc is on screen. It is
+ * not put back, the app is leaving. */
+static void close_app(recap_screen *s)
+{
+    if (s->pressed.w > 0) {
+        WaitForUpdateComplete();
+        s->pressed.w = 0;
+    }
+    CloseApp();
+}
+
 static void go_back(recap_screen *s)
 {
-    if (s->view == VIEW_LIST) CloseApp();
+    if (s->view == VIEW_LIST) close_app(s);
     else go_to_list(s);
 }
 
@@ -672,11 +671,27 @@ static int page_move(recap_screen *s, int forward)
 }
 
 /* ---------- touch feedback ----------
- * Like the firmware's own buttons: while a finger is on an icon button, the
- * icon (with the theme's padding around the glyph) is shown inverted, white on
- * black, with a fast e-ink update. The pixels on screen are inverted, so it
- * works with any theme icon. The action runs on release; when it repaints the
- * screen the inversion is simply gone, otherwise recap_unpress() puts it back. */
+ * While a finger is on an icon button, a disc around the icon (as wide as the
+ * theme's icon cell, padding included) is shown inverted: a white glyph on a
+ * black circle, with a fast e-ink update. The pixels on screen are inverted, so
+ * it works with any theme icon. The action runs on release; when it repaints
+ * the screen the inversion is simply gone, otherwise recap_unpress() puts it
+ * back. */
+
+/* Inverts the disc inscribed in `r`, one pixel row at a time. Inverting twice
+ * restores every grey level. */
+static void invert_disc(const recap_rect *r)
+{
+    const int d = r->w < r->h ? r->w : r->h;
+    const int x0 = r->x + (r->w - d) / 2, y0 = r->y + (r->h - d) / 2;
+    int row;
+    for (row = 0; row < d; row++) {
+        /* Chord at the middle of this row; dy2 is twice its distance to the center. */
+        const int dy2 = 2 * row + 1 - d;
+        const int w = (int)(sqrt((double)d * d - (double)dy2 * dy2) + 0.5);
+        if (w > 0) InvertArea(x0 + (d - w) / 2, y0 + row, w, 1);
+    }
+}
 
 /* The icon button under (x, y) that is drawn on screen now; NULL if none. */
 static const ibitmap *icon_button_at(recap_screen *s, int x, int y, recap_rect *area)
@@ -705,7 +720,7 @@ void recap_unpress(recap_screen *s)
     const recap_rect r = s->pressed;
     if (r.w <= 0) return;
     s->pressed.w = 0;
-    InvertArea(r.x, r.y, r.w, r.h); /* inverting twice restores every grey level */
+    invert_disc(&r);
     PartialUpdate(r.x, r.y, r.w, r.h);
 }
 
@@ -716,7 +731,7 @@ int recap_screen_pointer_down(recap_screen *s, int x, int y)
     recap_unpress(s); /* a release we never got */
     if (!icon_button_at(s, x, y, &r)) return 0;
     s->pressed = r;
-    InvertArea(r.x, r.y, r.w, r.h);
+    invert_disc(&r);
     DynamicUpdate(r.x, r.y, r.w, r.h);
     return 1;
 }
@@ -727,11 +742,10 @@ static int tap(recap_screen *s, int x, int y)
 {
     int row;
 
-    /* Header, the same on every screen. Home leaves the book screens; on the
-     * list (the app's start screen) it closes the app. */
+    /* Header. Home is only on the list (the app's start screen) and closes the
+     * app; the book screen goes back to the list with back. */
     if (in_rect(&s->home_button, x, y)) {
-        if (s->view == VIEW_LIST) CloseApp();
-        else go_to_list(s);
+        close_app(s);
         return 1;
     }
     if (in_rect(&s->back_button, x, y)) {
@@ -787,7 +801,7 @@ int recap_screen_key_up(recap_screen *s, int key)
     if (s->busy) return 1;
     switch (key) {
         case IV_KEY_BACK: go_back(s); return 1;
-        case IV_KEY_HOME: CloseApp(); return 1;
+        case IV_KEY_HOME: close_app(s); return 1;
         case IV_KEY_MENU: recap_open_menu(s); return 1;
         case IV_KEY_NEXT:
         case IV_KEY_RIGHT:

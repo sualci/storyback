@@ -4,13 +4,19 @@ back above it ("back to the story so far"), as thin outlines like the
 firmware's own icons (line width: STROKE). Pure Python, no dependencies.
 
 Outputs (paths relative to the repository root):
-  assets/launcher/storyback.bmp     normal icon   (black glyph on white)
-  assets/launcher/storyback_f.bmp   focused icon  (white glyph on a black disc)
-  assets/launcher/preview.png       3x preview of both, for humans
-  src/ui/inkview/storyback_icons.h  both BMPs as C arrays (embedded in the app)
+  assets/launcher/storyback.bmp     normal icon, 94 px  (black glyph on white)
+  assets/launcher/storyback_f.bmp   focused icon, 94 px (white glyph on a black disc)
+  assets/launcher/preview.png       2x preview of every size, for humans
+  src/ui/inkview/storyback_icons.h  every size as C arrays (embedded in the app)
 
-Format expected by the PocketBook launcher (same as nikljuel/better-stats):
-106x128 px, 8-bit indexed BMP with a 16-level grey palette.
+Format: 8-bit indexed BMP with a 16-level grey palette, square, in each size
+of the firmware's own app icons (desktop_app_* in the SDK themes): 66 (758x1024),
+74 (825x1200), 94 (300 dpi: Verse Pro, Verse Pro Color), 110 (1264x1680) and
+122 (1872x1404). One binary runs on every model, so the app measures an app
+icon of the current theme and installs the size that matches it: with another
+size the launcher puts the app name lower or higher than the other apps' names.
+As in those icons, the focused one is a black disc filling the whole icon, and
+the drawing has the same size and place in both.
 
 Usage: python3 tools/make_icon.py
 """
@@ -19,7 +25,9 @@ import os
 import struct
 import zlib
 
-W, H = 106, 128
+SIZES = (66, 74, 94, 110, 122)  # icon sizes in pixels, one per theme resolution
+BASE_SIZE = 94  # the design size (and the fallback in the app); others are scaled
+GLYPH_W = 106   # width of the space the glyph coordinates below are drawn in
 SS = 4  # supersampling per axis (anti-aliasing)
 LEVELS = 16
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -34,11 +42,12 @@ def bezier(p0, c, p1, n=24):
 
 
 def mirror(poly):
-    return [(W - x, y) for x, y in reversed(poly)]
+    return [(GLYPH_W - x, y) for x, y in reversed(poly)]
 
 
 # Line-art style, like the firmware's own launcher icons: only outlines.
-STROKE = 3.0  # line width in pixels of the final icon
+STROKE = 3.0    # line width in pixels of the 94 px icon
+DISC_PAD = 4.0  # 94 px icon: white space between the glyph and the edge of the focused disc
 
 # Open book: two pages with arched top edges, slightly apart at the spine.
 LEFT_PAGE = (bezier((51, 80), (30, 66), (11, 72)) + [(11, 106)] +
@@ -64,10 +73,10 @@ def back_arrow():
     """Half circle over the book, running from right to left over the top
     (anticlockwise, "going back"), with the arrowhead pointing down at its
     left end."""
-    cx, cy, r, n = 53.0, 48.0, 24.0, 48
+    cx, cy, r, n = 53.0, 56.0, 24.0, 48
     arc = [(cx + r * math.cos(math.pi * i / n), cy - r * math.sin(math.pi * i / n))
            for i in range(n + 1)]
-    head = [(20.0, 39.0), (cx - r, cy + 1.0), (38.0, 39.0)]
+    head = [(cx - r - 9, cy - 9), (cx - r, cy + 1), (cx - r + 9, cy - 9)]
     return [arc, head]
 
 
@@ -99,26 +108,40 @@ def glyph_is_black(x, y, half):
 
 
 # ---------- rendering ----------
+# Every size is the 94 px design scaled: line width, disc padding and glyph.
 
-def render(focused):
-    """Grey levels 0 (black) .. LEVELS-1 (white), row-major, top row first."""
-    cx, cy, disc_r, scale = W / 2, H / 2, W / 2 - 1, 0.78
+def glyph_fit(size):
+    """Centre of the glyph and the scale at which it (lines included) fits in
+    the focused disc of an icon `size` px wide. Both icons use that scale and
+    centre, so the drawing has the same size and place with and without focus."""
+    k = size / BASE_SIZE
+    points = [p for s in STROKES for p in s[0]]
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    gcx, gcy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    reach = max(math.hypot(x - gcx, y - gcy) for x, y in points)
+    return gcx, gcy, (size / 2 - (DISC_PAD + STROKE / 2) * k) / reach
+
+
+def render(size, focused):
+    """Grey levels 0 (black) .. LEVELS-1 (white), row-major, top row first.
+    Focused: a white glyph on a black disc that fills the whole icon."""
+    c = size / 2
+    gcx, gcy, scale = glyph_fit(size)
+    half = STROKE * size / BASE_SIZE / 2 / scale  # line width, in glyph units
     out = []
-    for py in range(H):
+    for py in range(size):
         row = []
-        for px in range(W):
+        for px in range(size):
             white = 0
             for sy in range(SS):
                 for sx in range(SS):
                     x = px + (sx + 0.5) / SS
                     y = py + (sy + 0.5) / SS
+                    ink = glyph_is_black(gcx + (x - c) / scale, gcy + (y - c) / scale, half)
                     if focused:
-                        # Same line width on screen although the glyph is smaller.
-                        in_disc = (x - cx) ** 2 + (y - cy) ** 2 <= disc_r ** 2
-                        gx, gy = cx + (x - cx) / scale, cy + (y - cy) / scale
-                        is_white = in_disc and glyph_is_black(gx, gy, STROKE / 2 / scale) or not in_disc
+                        is_white = ink or (x - c) ** 2 + (y - c) ** 2 > c * c
                     else:
-                        is_white = not glyph_is_black(x, y, STROKE / 2)
+                        is_white = not ink
                     white += is_white
             row.append(round(white / (SS * SS) * (LEVELS - 1)))
         out.append(row)
@@ -126,12 +149,13 @@ def render(focused):
 
 
 def bmp_bytes(img):
-    stride = (W + 3) & ~3
+    h, w = len(img), len(img[0])
+    stride = (w + 3) & ~3
     palette = b"".join(bytes((v, v, v, 0)) for v in (round(i * 255 / (LEVELS - 1)) for i in range(LEVELS)))
-    pixels = b"".join(bytes(row) + b"\0" * (stride - W) for row in reversed(img))  # bottom-up
+    pixels = b"".join(bytes(row) + b"\0" * (stride - w) for row in reversed(img))  # bottom-up
     offset = 14 + 40 + len(palette)
     header = struct.pack("<2sIHHI", b"BM", offset + len(pixels), 0, 0, offset)
-    info = struct.pack("<IiiHHIIiiII", 40, W, H, 1, 8, 0, len(pixels), 2835, 2835, LEVELS, LEVELS)
+    info = struct.pack("<IiiHHIIiiII", 40, w, h, 1, 8, 0, len(pixels), 2835, 2835, LEVELS, LEVELS)
     return header + info + palette + pixels
 
 
@@ -144,15 +168,23 @@ def png_bytes(rows):
             chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
-def preview(images, zoom=3, gap=24):
+def preview(pairs, zoom=2, gap=16):
+    """Every size side by side, normal icons above and focused ones below,
+    bottom-aligned on a light grey background."""
+    tallest = max(len(n) for n, _ in pairs)
     rows = []
-    for y in range(H * zoom):
-        row = []
-        for i, img in enumerate(images):
-            if i:
+    for which in (0, 1):
+        for y in range(tallest * zoom):
+            row = []
+            for pair in pairs:
+                img = pair[which]
+                top = (tallest - len(img)) * zoom
                 row += [235] * gap
-            row += [round(img[y // zoom][x // zoom] * 255 / (LEVELS - 1)) for x in range(W * zoom)]
-        rows.append(row)
+                for x in range(len(img) * zoom):
+                    inside = y >= top
+                    row.append(round(img[(y - top) // zoom][x // zoom] * 255 / (LEVELS - 1)) if inside else 235)
+            rows.append(row + [235] * gap)
+        rows += [[235] * len(rows[-1]) for _ in range(gap)]
     return png_bytes(rows)
 
 
@@ -161,28 +193,44 @@ def c_array(name, data):
     return "static const unsigned char %s[%d] = {\n    %s\n};\n" % (name, len(data), ",\n    ".join(lines))
 
 
+def c_header(bmps):
+    out = ["/* Generated by tools/make_icon.py - do not edit. Launcher icons (8-bit grey\n"
+           " * BMP), one pair per size of the firmware's own app icons; the app writes the\n"
+           " * pair matching the current theme to /mnt/ext1/applications/icons/. */\n"
+           "#ifndef STORYBACK_ICONS_H\n#define STORYBACK_ICONS_H\n\n#include <stddef.h>\n\n"
+           "typedef struct {\n    int size; /* width = height, in pixels */\n"
+           "    const unsigned char *normal, *focused;\n    size_t normal_len, focused_len;\n"
+           "} storyback_icon_set;\n\n"
+           "#define STORYBACK_ICON_DEFAULT_SIZE %d /* when the theme size is unknown */\n\n" % BASE_SIZE]
+    for size, (normal, focused) in bmps:
+        out.append(c_array("storyback_icon_%d" % size, normal) + "\n")
+        out.append(c_array("storyback_icon_%d_f" % size, focused) + "\n")
+    out.append("static const storyback_icon_set storyback_icon_sets[] = {\n")
+    for size, _ in bmps:
+        out.append("    {%d, storyback_icon_%d, storyback_icon_%d_f, sizeof storyback_icon_%d,"
+                   " sizeof storyback_icon_%d_f},\n" % (size, size, size, size, size))
+    out.append("};\n\n#endif\n")
+    return "".join(out)
+
+
 # The in-app icons (header, pager and list arrows) are not drawn here: they come
 # from the firmware theme at run time (GetResource in recap_screen.c).
 
 
 def main():
-    normal, focused = render(False), render(True)
-    normal_bmp, focused_bmp = bmp_bytes(normal), bmp_bytes(focused)
+    images = [(size, (render(size, False), render(size, True))) for size in SIZES]
+    bmps = [(size, (bmp_bytes(n), bmp_bytes(f))) for size, (n, f) in images]
+    base = dict(bmps)[BASE_SIZE]
     assets = os.path.join(ROOT, "assets", "launcher")
     os.makedirs(assets, exist_ok=True)
-    for name, data in (("storyback.bmp", normal_bmp), ("storyback_f.bmp", focused_bmp),
-                       ("preview.png", preview([normal, focused]))):
+    for name, data in (("storyback.bmp", base[0]), ("storyback_f.bmp", base[1]),
+                       ("preview.png", preview([pair for _, pair in images]))):
         with open(os.path.join(assets, name), "wb") as f:
             f.write(data)
-    header = ("/* Generated by tools/make_icon.py - do not edit. Launcher icons (106x128,\n"
-              " * 8-bit grey BMP), written to /mnt/ext1/applications/icons/ at start-up. */\n"
-              "#ifndef STORYBACK_ICONS_H\n#define STORYBACK_ICONS_H\n\n" +
-              c_array("storyback_icon_bmp", normal_bmp) + "\n" +
-              c_array("storyback_icon_focused_bmp", focused_bmp) + "\n#endif\n")
     with open(os.path.join(ROOT, "src", "ui", "inkview", "storyback_icons.h"), "w", newline="\n") as f:
-        f.write(header)
-    print("icons: %d + %d bytes -> assets/launcher/, src/ui/inkview/storyback_icons.h"
-          % (len(normal_bmp), len(focused_bmp)))
+        f.write(c_header(bmps))
+    print("icons: sizes %s, %d bytes -> assets/launcher/, src/ui/inkview/storyback_icons.h"
+          % (", ".join(str(s) for s in SIZES), sum(len(n) + len(f) for _, (n, f) in bmps)))
 
 
 if __name__ == "__main__":

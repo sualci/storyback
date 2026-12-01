@@ -24,14 +24,15 @@ First version, not released yet (it will be 1.0.0).
 - Consent dialog before the first text is sent, remembered per server.
 - Clear error messages for Wi-Fi, API key, quota, connection, unsupported or DRM-protected EPUBs and
   unverifiable positions.
-- Firmware status bar and app header (home, title, menu, refresh) on every screen.
-- Custom icon and title in the Applications menu (`view.json`, with backup).
+- Firmware status bar and app header (home or back, title, menu, refresh) on every screen.
+- Custom icon and title in the Applications menu (`view.json`, with backup). The icon is installed in the size of
+  the other apps' icons on each model, so its name lines up with theirs.
 - Start screen with the app logo and name while the book list loads. The list is loaded again every time you
   come back to the app, so it shows what you have read meanwhile.
 - Every icon in the app (back, home, menu, refresh and the page and list arrows) comes from the reader's own
   theme, so it matches the rest of the system. The header shows only the buttons each screen needs, with no gaps:
-  home, refresh and menu on the list; back, home and menu on the book screen. A touched icon turns white on
-  black until its action runs, so you can see the tap was registered.
+  home, refresh and menu on the list; back and menu on the book screen. A touched icon turns white on a
+  black circle until its action runs, so you can see the tap was registered.
 - The interface scales to the screen of each model (fonts, margins, rows and buttons keep their proportions),
   so it also fits 6" 758×1024 readers such as the Verse. Tested only on the Verse Pro Color.
 - EPUB support for UTF-8, UTF-16 and Latin-1/Windows-1252 documents.

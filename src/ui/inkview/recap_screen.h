@@ -7,7 +7,7 @@
 
 /* StoryBack UI. Every screen shows the firmware status bar, then the app
  * header, packed for each view with no gaps (LIST: [home] StoryBack
- * [refresh][menu]; BOOK: [back][home] StoryBack [menu]) and the content:
+ * [refresh][menu]; BOOK: [back] StoryBack [menu]) and the content:
  *  - LIST: unfinished EPUBs already started (cover, title, author, % read),
  *          from explorer-3.db (read-only snapshot).
  *  - BOOK: a strip with the book data, and below it the saved recap of the

@@ -105,10 +105,43 @@ static void write_ai_log(const PbrAiConfig *cfg, const PbrCurlCtx *cc, const cha
 
 /* ---------- launcher entry ---------- */
 
+/* Width of the firmware's own app icons in the current theme, which depends on
+ * the screen resolution; 0 if the theme has none of these. The bitmap is only
+ * measured, never drawn or copied. */
+static int theme_app_icon_size(void)
+{
+    static const char *const names[] = {"desktop_app_library", "desktop_app_settings", "desktop_app_unknown"};
+    size_t i;
+    for (i = 0; i < sizeof names / sizeof names[0]; i++) {
+        const ibitmap *b = IsResourcePresent(names[i]) ? GetResource(names[i], NULL) : NULL;
+        if (b && b->width > 0) return b->width;
+    }
+    return 0;
+}
+
+/* The embedded icon pair closest in size to `want` pixels. */
+static const storyback_icon_set *closest_icons(int want)
+{
+    const size_t count = sizeof storyback_icon_sets / sizeof storyback_icon_sets[0];
+    size_t i, best = 0;
+    for (i = 1; i < count; i++)
+        if (abs(storyback_icon_sets[i].size - want) < abs(storyback_icon_sets[best].size - want)) best = i;
+    return &storyback_icon_sets[best];
+}
+
+/* The launcher icons in the size of the theme's app icons, so our name sits on
+ * the same line as the other apps' names on every model. */
+static const storyback_icon_set *launcher_icons(void)
+{
+    const int theme = theme_app_icon_size();
+    return closest_icons(theme > 0 ? theme : STORYBACK_ICON_DEFAULT_SIZE);
+}
+
 void recap_register_launcher(void)
 {
     char self[512];
     ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+    const storyback_icon_set *icons = launcher_icons();
     PbrLauncherEntry e;
     PbrLauncherStatus st = PBR_LAUNCHER_ERROR;
     int icons_ok;
@@ -125,15 +158,15 @@ void recap_register_launcher(void)
 
     /* Icons first: the menu entry never points at a missing file. */
     icons_ok = (mkdir(RECAP_ICON_DIR, 0755) == 0 || errno == EEXIST) &&
-               pbr_launcher_write_file_if_changed("/mnt/ext1/" RECAP_ICON_REL, storyback_icon_bmp,
-                                                  sizeof storyback_icon_bmp) &&
-               pbr_launcher_write_file_if_changed("/mnt/ext1/" RECAP_ICON_FOCUSED_REL,
-                                                  storyback_icon_focused_bmp,
-                                                  sizeof storyback_icon_focused_bmp);
+               pbr_launcher_write_file_if_changed("/mnt/ext1/" RECAP_ICON_REL, icons->normal,
+                                                  icons->normal_len) &&
+               pbr_launcher_write_file_if_changed("/mnt/ext1/" RECAP_ICON_FOCUSED_REL, icons->focused,
+                                                  icons->focused_len);
     if (icons_ok) st = pbr_launcher_register(RECAP_LAUNCHER_CONFIG, RECAP_LAUNCHER_BACKUP, &e);
 
     if ((f = open_data_file(RECAP_LAUNCHER_LOG, "w")) != NULL) {
-        fprintf(f, "app=%s\nicons=%s\nview.json: %s\n", self, icons_ok ? "ok" : "FAILED",
+        fprintf(f, "app=%s\nicons=%s (%d px; theme app icons: %d px)\nview.json: %s\n", self,
+                icons_ok ? "ok" : "FAILED", icons->size, theme_app_icon_size(),
                 icons_ok ? pbr_launcher_status_string(st) : "skipped");
         fclose(f);
     }
@@ -145,10 +178,11 @@ static unsigned long le32(const unsigned char *p)
 }
 
 /* Decodes the 8-bit indexed, bottom-up BMP written by tools/make_icon.py. */
-ibitmap *recap_app_logo(void)
+ibitmap *recap_app_logo(int size)
 {
-    const unsigned char *b = storyback_icon_bmp;
-    const size_t n = sizeof storyback_icon_bmp;
+    const storyback_icon_set *icons = closest_icons(size);
+    const unsigned char *b = icons->normal;
+    const size_t n = icons->normal_len;
     unsigned char grey[256];
     unsigned long off, info, colors, w, h, stride, x, y;
     ibitmap *bm;

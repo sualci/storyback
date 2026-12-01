@@ -45,9 +45,10 @@ void recap_migrate_legacy_data(void);
 /* Installs the icons and the title in the firmware Applications menu
  * (view.json). Only writes when something changed; result in launcher.log. */
 void recap_register_launcher(void);
-/* The launcher icon (embedded storyback.bmp) as a new 8-bit grey bitmap, for
- * the start screen; NULL if it cannot be decoded. Free with free(). */
-ibitmap *recap_app_logo(void);
+/* The launcher icon in the embedded size closest to `size` pixels, as a new
+ * 8-bit grey bitmap for the start screen (drawn at its own size, never
+ * scaled); NULL if it cannot be decoded. Free with free(). */
+ibitmap *recap_app_logo(int size);
 /* BOOK screen: shows the saved recap of the current position, if any. */
 void recap_load_saved(recap_screen *s);
 /* "Create recap" / "Try again": AI settings check, consent, Wi-Fi, request. */
