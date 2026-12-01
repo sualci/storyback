@@ -88,6 +88,9 @@ typedef struct {
     /* set per view by layout_header(); a hidden button has an empty rect */
     recap_rect back_button, home_button, refresh_button, menu_button;
     recap_rect footer_prev, footer_mid, footer_next;
+    /* Icon shown inverted (white on black) while it is touched; empty when
+     * none. Every full repaint clears it. */
+    recap_rect pressed;
     int content_top;           /* first row below the header */
     /* BOOK */
     recap_rect strip, recap_title_row, content, primary_button;
@@ -127,6 +130,7 @@ typedef struct {
 
 void recap_screen_init(recap_screen *s);
 void recap_screen_show(recap_screen *s);
+int recap_screen_pointer_down(recap_screen *s, int x, int y);
 int recap_screen_pointer_up(recap_screen *s, int x, int y);
 int recap_screen_key_up(recap_screen *s, int key);
 void recap_screen_destroy(recap_screen *s);

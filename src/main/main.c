@@ -17,6 +17,10 @@ static int recap_handler(int type, int par1, int par2)
         return 1;
     }
 
+    if (type == EVT_POINTERDOWN) {
+        return recap_screen_pointer_down(&g_screen, par1, par2);
+    }
+
     if (type == EVT_POINTERUP) {
         return recap_screen_pointer_up(&g_screen, par1, par2);
     }

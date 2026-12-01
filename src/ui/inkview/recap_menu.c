@@ -62,6 +62,7 @@ static void delete_confirmed(int button)
 static void main_selected(int index)
 {
     static char about[500], about_title[80]; /* Dialog() keeps the pointers */
+    recap_unpress(g_s); /* the menu icon stayed inverted while the menu was open */
     switch (index) {
         case MENU_AI: recap_show_ai_help(g_s); return;
         case MENU_TEST: recap_test_connection(g_s); return;

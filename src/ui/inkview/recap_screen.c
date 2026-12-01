@@ -97,17 +97,23 @@ static int px(const recap_screen *s, int n)
     return recap_px(s, n);
 }
 
+/* Where draw_icon() puts `icon` in `r`: centered, cropped to `r`. */
+static recap_rect icon_area(const ibitmap *icon, const recap_rect *r)
+{
+    const int bw = icon->width < r->w ? icon->width : r->w;
+    const int bh = icon->height < r->h ? icon->height : r->h;
+    return make_rect(r->x + (r->w - bw) / 2, r->y + (r->h - bh) / 2, bw, bh);
+}
+
 /* Draws `icon` centered in `r`. An icon larger than `r` (theme icons carry
  * white padding around the glyph) is cropped to its centered part, never
  * scaled, so its thin strokes stay sharp on e-ink. */
 static void draw_icon(const ibitmap *icon, const recap_rect *r)
 {
-    int bw, bh;
+    recap_rect a;
     if (!icon) return;
-    bw = icon->width < r->w ? icon->width : r->w;
-    bh = icon->height < r->h ? icon->height : r->h;
-    DrawBitmapArea(r->x + (r->w - bw) / 2, r->y + (r->h - bh) / 2, icon,
-                   (icon->width - bw) / 2, (icon->height - bh) / 2, bw, bh);
+    a = icon_area(icon, r);
+    DrawBitmapArea(a.x, a.y, icon, (icon->width - a.w) / 2, (icon->height - a.h) / 2, a.w, a.h);
 }
 
 static void draw_button(const recap_screen *s, const recap_rect *r, ifont *font, const char *label, int filled)
@@ -205,6 +211,7 @@ static void draw_pager(recap_screen *s, int page, int pages, const char *line, i
 
 static void clear_screen(recap_screen *s)
 {
+    s->pressed.w = 0; /* repainted: no inverted icon left to put back */
     ClearScreen();
     FillArea(0, 0, s->screen_w, s->screen_h, WHITE);
 }
@@ -582,18 +589,25 @@ static void go_back(recap_screen *s)
     else go_to_list(s);
 }
 
+/* Current page of the view's pager (and how many there are), or NULL when the
+ * view has none. */
+static int *pager_page(recap_screen *s, int *pages)
+{
+    if (s->view == VIEW_BOOK && s->state == RECAP_READY) {
+        *pages = s->page_count;
+        return &s->page;
+    }
+    if (s->view == VIEW_LIST) {
+        *pages = list_pages(s);
+        return &s->list_page;
+    }
+    return NULL;
+}
+
 static int page_move(recap_screen *s, int forward)
 {
-    int *page, pages;
-    if (s->view == VIEW_BOOK && s->state == RECAP_READY) {
-        page = &s->page;
-        pages = s->page_count;
-    } else if (s->view == VIEW_LIST) {
-        page = &s->list_page;
-        pages = list_pages(s);
-    } else {
-        return 0;
-    }
+    int pages, *page = pager_page(s, &pages);
+    if (!page) return 0;
     if (forward && *page + 1 < pages) (*page)++;
     else if (!forward && *page > 0) (*page)--;
     else return 1;
@@ -602,21 +616,67 @@ static int page_move(recap_screen *s, int forward)
     return 1;
 }
 
-int recap_screen_pointer_up(recap_screen *s, int x, int y)
+/* ---------- touch feedback ----------
+ * Like the firmware's own buttons: while a finger is on an icon button, the
+ * icon (with the theme's padding around the glyph) is shown inverted, white on
+ * black, with a fast e-ink update. The pixels on screen are inverted, so it
+ * works with any theme icon. The action runs on release; when it repaints the
+ * screen the inversion is simply gone, otherwise recap_unpress() puts it back. */
+
+/* The icon button under (x, y) that is drawn on screen now; NULL if none. */
+static const ibitmap *icon_button_at(recap_screen *s, int x, int y, recap_rect *area)
+{
+    const recap_rect *buttons[] = {&s->back_button, &s->home_button, &s->refresh_button, &s->menu_button,
+                                   &s->footer_prev, &s->footer_next};
+    const ibitmap *icons[] = {s->icon_back, s->icon_home, s->icon_refresh, s->icon_menu,
+                              s->icon_prev, s->icon_next};
+    int pages = 0, *page = pager_page(s, &pages);
+    size_t i;
+
+    layout_header(s);
+    for (i = 0; i < sizeof buttons / sizeof buttons[0]; i++) {
+        if (!icons[i] || buttons[i]->w <= 0 || !in_rect(buttons[i], x, y)) continue;
+        /* Pager arrows are drawn only when there is a page in that direction. */
+        if (buttons[i] == &s->footer_prev && !(page && *page > 0)) continue;
+        if (buttons[i] == &s->footer_next && !(page && *page + 1 < pages)) continue;
+        *area = icon_area(icons[i], buttons[i]);
+        return icons[i];
+    }
+    return NULL;
+}
+
+void recap_unpress(recap_screen *s)
+{
+    const recap_rect r = s->pressed;
+    if (r.w <= 0) return;
+    s->pressed.w = 0;
+    InvertArea(r.x, r.y, r.w, r.h); /* inverting twice restores every grey level */
+    PartialUpdate(r.x, r.y, r.w, r.h);
+}
+
+int recap_screen_pointer_down(recap_screen *s, int x, int y)
+{
+    recap_rect r;
+    if (s->busy) return 1;
+    recap_unpress(s); /* a release we never got */
+    if (!icon_button_at(s, x, y, &r)) return 0;
+    s->pressed = r;
+    InvertArea(r.x, r.y, r.w, r.h);
+    DynamicUpdate(r.x, r.y, r.w, r.h);
+    return 1;
+}
+
+/* ---------- taps ---------- */
+
+static int tap(recap_screen *s, int x, int y)
 {
     int row;
-    if (s->busy) return 1;
-    layout_header(s); /* hit-test the buttons the current view shows */
 
     /* Header, the same on every screen. Home leaves the book screens; on the
      * list (the app's start screen) it closes the app. */
     if (in_rect(&s->home_button, x, y)) {
         if (s->view == VIEW_LIST) CloseApp();
         else go_to_list(s);
-        return 1;
-    }
-    if (in_rect(&s->menu_button, x, y)) {
-        recap_open_menu(s);
         return 1;
     }
     if (in_rect(&s->back_button, x, y)) {
@@ -651,6 +711,20 @@ int recap_screen_pointer_up(recap_screen *s, int x, int y)
             return 0;
     }
     return 0;
+}
+
+int recap_screen_pointer_up(recap_screen *s, int x, int y)
+{
+    int handled;
+    if (s->busy) return 1;
+    layout_header(s); /* hit-test the buttons the current view shows */
+    if (in_rect(&s->menu_button, x, y)) {
+        recap_open_menu(s); /* its icon stays inverted until the menu closes */
+        return 1;
+    }
+    handled = tap(s, x, y);
+    recap_unpress(s); /* the tap did not repaint the screen (or missed the icon) */
+    return handled;
 }
 
 int recap_screen_key_up(recap_screen *s, int key)

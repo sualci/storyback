@@ -24,6 +24,8 @@ void recap_busy(recap_screen *s, const char *msg);
 void recap_redraw(recap_screen *s, int full);
 /* Leaves the busy state and repaints the current view. */
 void recap_finish(recap_screen *s);
+/* Puts back the icon shown inverted by a touch, if any (see s->pressed). */
+void recap_unpress(recap_screen *s);
 /* Re-reads which books of the list have a saved recap (after deleting them). */
 void recap_refresh_saved_flags(recap_screen *s);
 
