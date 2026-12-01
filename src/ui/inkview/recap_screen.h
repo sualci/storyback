@@ -74,7 +74,8 @@ typedef struct {
 typedef struct {
     int screen_w, screen_h, top;   /* top: first row below the status bar */
     int scale;                     /* shorter screen side; see recap_px() */
-    ifont *header_font, *title_font, *heading_font, *body_font, *small_font, *button_font;
+    ifont *header_font, *title_font, *heading_font, *body_font, *small_font, *button_font, *splash_font;
+    ibitmap *logo;   /* launcher icon, for the start screen; ours, freed on exit */
     /* Icons, only from the firmware theme (GetResource); NULL when the theme
      * lacks one, and then nothing is drawn. Owned by InkView, never freed,
      * except icon_next: our own mirrored copy of the theme's "back" chevron. */
@@ -97,8 +98,9 @@ typedef struct {
     /* LIST */
     int list_top, rows_per_page, row_h;
 
-    /* LIST */
+    /* LIST; reloaded from scratch when the app comes back to the front */
     int list_loaded;
+    int in_background;         /* the reader switched to another app */
     char list_error[200];
     PbrBookPosition books[RECAP_MAX_BOOKS];
     int book_count, list_page;
@@ -130,6 +132,8 @@ typedef struct {
 
 void recap_screen_init(recap_screen *s);
 void recap_screen_show(recap_screen *s);
+void recap_screen_background(recap_screen *s);
+void recap_screen_foreground(recap_screen *s);
 int recap_screen_pointer_down(recap_screen *s, int x, int y);
 int recap_screen_pointer_up(recap_screen *s, int x, int y);
 int recap_screen_key_up(recap_screen *s, int key);

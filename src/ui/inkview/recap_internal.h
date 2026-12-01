@@ -19,7 +19,8 @@
 #define RECAP_DESIGN_PX 1072
 int recap_px(const recap_screen *s, int n);
 const PbrBookPosition *recap_selected_book(const recap_screen *s);
-/* "Working..." message below the header; input is ignored until recap_finish(). */
+/* "Working..." message below the header (on the start screen while the list
+ * loads on entering the app); input is ignored until recap_finish(). */
 void recap_busy(recap_screen *s, const char *msg);
 void recap_redraw(recap_screen *s, int full);
 /* Leaves the busy state and repaints the current view. */
@@ -44,6 +45,9 @@ void recap_migrate_legacy_data(void);
 /* Installs the icons and the title in the firmware Applications menu
  * (view.json). Only writes when something changed; result in launcher.log. */
 void recap_register_launcher(void);
+/* The launcher icon (embedded storyback.bmp) as a new 8-bit grey bitmap, for
+ * the start screen; NULL if it cannot be decoded. Free with free(). */
+ibitmap *recap_app_logo(void);
 /* BOOK screen: shows the saved recap of the current position, if any. */
 void recap_load_saved(recap_screen *s);
 /* "Create recap" / "Try again": AI settings check, consent, Wi-Fi, request. */

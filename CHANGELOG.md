@@ -26,6 +26,8 @@ First version, not released yet (it will be 1.0.0).
   unverifiable positions.
 - Firmware status bar and app header (home, title, menu, refresh) on every screen.
 - Custom icon and title in the Applications menu (`view.json`, with backup).
+- Start screen with the app logo and name while the book list loads. The list is loaded again every time you
+  come back to the app, so it shows what you have read meanwhile.
 - Every icon in the app (back, home, menu, refresh and the page and list arrows) comes from the reader's own
   theme, so it matches the rest of the system. The header shows only the buttons each screen needs, with no gaps:
   home, refresh and menu on the list; back, home and menu on the book screen. A touched icon turns white on

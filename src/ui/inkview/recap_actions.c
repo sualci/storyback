@@ -139,6 +139,44 @@ void recap_register_launcher(void)
     }
 }
 
+static unsigned long le32(const unsigned char *p)
+{
+    return p[0] | (unsigned long)p[1] << 8 | (unsigned long)p[2] << 16 | (unsigned long)p[3] << 24;
+}
+
+/* Decodes the 8-bit indexed, bottom-up BMP written by tools/make_icon.py. */
+ibitmap *recap_app_logo(void)
+{
+    const unsigned char *b = storyback_icon_bmp;
+    const size_t n = sizeof storyback_icon_bmp;
+    unsigned char grey[256];
+    unsigned long off, info, colors, w, h, stride, x, y;
+    ibitmap *bm;
+
+    if (n < 54 || b[0] != 'B' || b[1] != 'M' || (b[28] | b[29] << 8) != 8 || le32(b + 30) != 0) return NULL;
+    off = le32(b + 10);
+    info = le32(b + 14);
+    w = le32(b + 18);
+    h = le32(b + 22); /* a top-down BMP has a negative height: rejected by the limit below */
+    colors = le32(b + 46);
+    if (colors == 0 || colors > 256) colors = 256;
+    if (w == 0 || h == 0 || w > 1024 || h > 1024) return NULL;
+    stride = (w + 3) & ~3UL;
+    if (14 + info + colors * 4 > n || off > n || stride * h > n - off) return NULL;
+    memset(grey, 255, sizeof grey);
+    for (x = 0; x < colors; x++) grey[x] = b[14 + info + x * 4 + 1]; /* green of B,G,R,0: grey palette */
+    if ((bm = malloc(sizeof *bm + w * h)) == NULL) return NULL;
+    bm->width = (unsigned short)w;
+    bm->height = (unsigned short)h;
+    bm->depth = 8;
+    bm->scanline = (unsigned short)w;
+    for (y = 0; y < h; y++) {
+        const unsigned char *row = b + off + (h - 1 - y) * stride;
+        for (x = 0; x < w; x++) bm->data[y * w + x] = grey[row[x]];
+    }
+    return bm;
+}
+
 /* ---------- BOOK screen state ---------- */
 
 static void set_error(recap_screen *s, const char *title, const char *hint, const char *detail)

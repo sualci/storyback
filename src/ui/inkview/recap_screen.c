@@ -25,6 +25,10 @@
 #define STRIP_PAD 16
 #define COVER_W 160
 #define BUTTON_H 110
+#define LOGO_W 106       /* start screen: launcher icon, at its own size on 1072 px */
+#define LOGO_H 128
+#define LOGO_GAP 24      /* between the logo and the app name */
+#define SPLASH_FONT 64
 
 /* ---------- helpers ---------- */
 
@@ -216,16 +220,47 @@ static void clear_screen(recap_screen *s)
     FillArea(0, 0, s->screen_w, s->screen_h, WHITE);
 }
 
+/* Start screen, like an app being launched: the logo and the app name
+ * centered on one row, and below it what is being done. */
+static void draw_splash(recap_screen *s, const char *msg)
+{
+    const int lw = s->logo ? px(s, LOGO_W) : 0, lh = px(s, LOGO_H);
+    const int gap = s->logo ? px(s, LOGO_GAP) : 0, m = px(s, MARGIN);
+    int tw, x, y;
+
+    SetFont(s->splash_font, BLACK);
+    tw = StringWidth(STORYBACK_NAME);
+    x = (s->screen_w - lw - gap - tw) / 2;
+    y = (s->screen_h - lh) / 2;
+    if (s->logo) {
+        if (lw == s->logo->width && lh == s->logo->height) DrawBitmap(x, y, s->logo);
+        else StretchBitmap(x, y, lw, lh, s->logo, 0);
+    }
+    DrawTextRect(x + lw + gap, y, s->screen_w - (x + lw + gap), lh, STORYBACK_NAME, ALIGN_LEFT | VALIGN_MIDDLE);
+    SetFont(s->body_font, DGRAY);
+    DrawTextRect(m, y + lh + px(s, 48), s->screen_w - 2 * m, px(s, 80), msg, ALIGN_CENTER | VALIGN_TOP);
+}
+
+/* While the list is loaded from scratch (entering the app) this is the start
+ * screen; otherwise the header with the message below it. */
 void recap_busy(recap_screen *s, const char *msg)
 {
+    /* Nothing of ours on screen yet (the launcher or another app was): clean it. */
+    const int full = !s->busy && !s->list_loaded;
+
     s->busy = msg;
     clear_screen(s);
-    draw_header(s);
-    SetFont(s->title_font, BLACK);
-    DrawTextRect(px(s, MARGIN), s->screen_h / 3, s->screen_w - 2 * px(s, MARGIN), px(s, 240), msg,
-                 ALIGN_CENTER | VALIGN_MIDDLE);
+    if (!s->list_loaded) {
+        draw_splash(s, msg);
+    } else {
+        draw_header(s);
+        SetFont(s->title_font, BLACK);
+        DrawTextRect(px(s, MARGIN), s->screen_h / 3, s->screen_w - 2 * px(s, MARGIN), px(s, 240), msg,
+                     ALIGN_CENTER | VALIGN_MIDDLE);
+    }
     DrawPanel(NULL, "", NULL, -1);
-    SoftUpdate();
+    if (full) FullUpdate();
+    else SoftUpdate();
 }
 
 /* ---------- LIST ---------- */
@@ -282,7 +317,6 @@ static void load_list(recap_screen *s)
     ps = pbr_position_recent(RECAP_FIRMWARE_DB, RECAP_TMP_DIR, s->books, RECAP_MAX_BOOKS, &count);
     s->book_count = (int)count;
     s->list_page = 0;
-    s->list_loaded = 1;
     s->list_error[0] = 0;
     if (ps != PBR_POS_OK)
         snprintf(s->list_error, sizeof s->list_error,
@@ -292,6 +326,7 @@ static void load_list(recap_screen *s)
         recap_busy(s, pbr_tr(PBR_S_BUSY_COVERS));
         load_thumbs_for_page(s);
     }
+    s->list_loaded = 1;
     s->busy = NULL;
 }
 
@@ -522,6 +557,8 @@ void recap_screen_init(recap_screen *s)
     s->body_font = OpenFont(family, px(s, 30), 1);
     s->small_font = OpenFont(family, px(s, 26), 1);
     s->button_font = OpenFont(bold, px(s, 32), 1);
+    s->splash_font = OpenFont(bold, px(s, SPLASH_FONT), 1);
+    s->logo = recap_app_logo();
     s->icon_home = theme_icon("home");
     s->icon_menu = theme_icon("bw_menu_open_b"); /* full-size bars; "ci_menu" is half as big */
     s->icon_refresh = theme_icon("refresh");
@@ -572,6 +609,24 @@ void recap_screen_show(recap_screen *s)
     if (s->busy) return;
     if (!s->list_loaded) load_list(s);
     recap_redraw(s, 1);
+}
+
+void recap_screen_background(recap_screen *s)
+{
+    s->in_background = 1;
+}
+
+/* The firmware keeps the app running when the reader opens another one, and
+ * brings it back as it was. Meanwhile books may have been read further, so
+ * entering the app again starts over from a freshly loaded list. */
+void recap_screen_foreground(recap_screen *s)
+{
+    if (!s->in_background || s->busy) return; /* not back from elsewhere (first start) */
+    s->in_background = 0;
+    free_cover(s);
+    s->view = VIEW_LIST;
+    s->list_loaded = 0;
+    recap_screen_show(s);
 }
 
 /* ---------- navigation and input ---------- */
@@ -753,10 +808,12 @@ int recap_screen_key_up(recap_screen *s, int key)
 void recap_screen_destroy(recap_screen *s)
 {
     ifont **fonts[] = {&s->header_font, &s->title_font, &s->heading_font, &s->body_font, &s->small_font,
-                       &s->button_font};
+                       &s->button_font, &s->splash_font};
     size_t i;
     free_thumbs(s);
     free_cover(s);
+    free(s->logo);
+    s->logo = NULL;
     free(s->icon_next); /* our mirrored copy */
     /* Theme bitmaps belong to InkView: drop them without freeing. */
     s->icon_home = s->icon_menu = s->icon_refresh = s->icon_back = s->icon_prev = s->icon_next = NULL;

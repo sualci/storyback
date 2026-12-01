@@ -17,6 +17,17 @@ static int recap_handler(int type, int par1, int par2)
         return 1;
     }
 
+    /* Not consumed: the firmware may act on them too. */
+    if (type == EVT_BACKGROUND) {
+        recap_screen_background(&g_screen);
+        return 0;
+    }
+
+    if (type == EVT_FOREGROUND) {
+        recap_screen_foreground(&g_screen);
+        return 0;
+    }
+
     if (type == EVT_POINTERDOWN) {
         return recap_screen_pointer_down(&g_screen, par1, par2);
     }
