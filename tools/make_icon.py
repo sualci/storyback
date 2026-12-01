@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Draws the StoryBack launcher icon: an open book with a map pin standing on
-it ("where you are in the story"), as thin outlines like the firmware's own
-icons (line width: STROKE). Pure Python, no dependencies.
+"""Draws the StoryBack launcher icon: an open book with a curved arrow turning
+back above it ("back to the story so far"), as thin outlines like the
+firmware's own icons (line width: STROKE). Pure Python, no dependencies.
 
 Outputs (paths relative to the repository root):
   assets/launcher/storyback.bmp     normal icon   (black glyph on white)
@@ -33,25 +33,12 @@ def bezier(p0, c, p1, n=24):
             for t in (i / n for i in range(n + 1))]
 
 
-def inside_poly(poly, x, y):
-    inside = False
-    j = len(poly) - 1
-    for i in range(len(poly)):
-        xi, yi = poly[i]
-        xj, yj = poly[j]
-        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
-            inside = not inside
-        j = i
-    return inside
-
-
 def mirror(poly):
     return [(W - x, y) for x, y in reversed(poly)]
 
 
 # Line-art style, like the firmware's own launcher icons: only outlines.
 STROKE = 3.0  # line width in pixels of the final icon
-GAP = 2.5     # white space kept between the pin and the book lines
 
 # Open book: two pages with arched top edges, slightly apart at the spine.
 LEFT_PAGE = (bezier((51, 80), (30, 66), (11, 72)) + [(11, 106)] +
@@ -73,12 +60,21 @@ def with_bbox(points, closed):
     return points, closed, (min(xs), min(ys), max(xs), max(ys))
 
 
-# (points, closed, bounding box) of every book stroke.
-BOOK = ([with_bbox(LEFT_PAGE, True), with_bbox(mirror(LEFT_PAGE), True)] +
-        [with_bbox(l, False) for l in text_lines()])
+def back_arrow():
+    """Half circle over the book, running from right to left over the top
+    (anticlockwise, "going back"), with the arrowhead pointing down at its
+    left end."""
+    cx, cy, r, n = 53.0, 48.0, 24.0, 48
+    arc = [(cx + r * math.cos(math.pi * i / n), cy - r * math.sin(math.pi * i / n))
+           for i in range(n + 1)]
+    head = [(20.0, 39.0), (cx - r, cy + 1.0), (38.0, 39.0)]
+    return [arc, head]
 
-# Map pin: a circle head plus a cone down to the tip, which rests on the spine.
-PIN_C, PIN_R, PIN_TIP, HOLE_R = (53.0, 38.0), 22.0, (53.0, 88.0), 7.5
+
+# (points, closed, bounding box) of every stroke of the glyph.
+STROKES = ([with_bbox(LEFT_PAGE, True), with_bbox(mirror(LEFT_PAGE), True)] +
+           [with_bbox(l, False) for l in text_lines()] +
+           [with_bbox(l, False) for l in back_arrow()])
 
 
 def near_segment(x, y, ax, ay, bx, by, r):
@@ -96,32 +92,10 @@ def near_stroke(stroke, x, y, r):
     return any(near_segment(x, y, a[0], a[1], b[0], b[1], r) for a, b in pairs)
 
 
-def pin_contains(x, y, grow=0.0):
-    cx, cy = PIN_C
-    r = PIN_R + grow
-    if (x - cx) ** 2 + (y - cy) ** 2 <= r * r:
-        return True
-    d = PIN_TIP[1] - cy
-    a = math.asin(PIN_R / d)
-    tip_y = PIN_TIP[1] + grow / math.sin(a)  # tip moved so the outline grows evenly
-    # Tangent points of the cone on the (grown) head circle.
-    dy = tip_y - cy
-    b = math.asin(min(1.0, r / dy))
-    tx = r * math.cos(b)
-    ty = cy + r * math.sin(b)
-    return inside_poly([(cx - tx, ty), (cx + tx, ty), (cx, tip_y)], x, y)
-
-
 def glyph_is_black(x, y, half):
-    """Outlines of width 2*half: the pin (head, cone and hole) in front of the
-    book, whose lines stop a little before reaching the pin."""
-    if pin_contains(x, y, half) and not pin_contains(x, y, -half):
-        return True  # pin outline
-    if abs(math.hypot(x - PIN_C[0], y - PIN_C[1]) - HOLE_R) <= half:
-        return True  # hole
-    if pin_contains(x, y, half + GAP):
-        return False  # the pin hides what is behind it
-    return any(near_stroke(s, x, y, half) for s in BOOK)
+    """Outlines of width 2*half (round ends and joins): the book and the arrow,
+    which do not touch."""
+    return any(near_stroke(s, x, y, half) for s in STROKES)
 
 
 # ---------- rendering ----------
