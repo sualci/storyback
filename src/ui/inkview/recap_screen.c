@@ -19,7 +19,15 @@
 #define ICON_BTN 96      /* touch width of a header icon button */
 #define FOOTER_H 72
 #define ROW_H 230        /* one book in the list (minimum; rows grow to fill the page) */
+#define ROW_PAD 8        /* list row: above and below its text */
+#define ROW_AUTHOR_H 30  /* list row: author line, right below the title */
+#define ROW_GAP 24       /* list row: space between the author and the progress bar */
+#define ROW_BAR_H 32     /* list row: progress bar and its % */
+#define ROW_SAVED_GAP 12 /* list row: space between the progress bar and "Recap saved" */
+#define ROW_SAVED_H 32   /* list row: "Recap saved" */
 #define CHEVRON_W 56     /* ">" at the end of each list row */
+#define PEEK_TENTHS 4    /* list: tenths of the next row shown at the bottom, so more books clearly follow */
+#define SCROLL_D 104     /* list: side of the square "^" / "v" buttons in the bottom corners */
 #define THUMB_W 136
 #define THUMB_H 196
 #define STRIP_H 270      /* book data strip */
@@ -89,6 +97,27 @@ static ibitmap *mirrored_icon(const ibitmap *b)
     return m;
 }
 
+/* Copy of a theme icon turned a quarter (rows become columns): the "<" chevron
+ * becomes "^", or "v" with `down`. 8-bit icons only; for any other depth NULL,
+ * and the arrow is then not drawn. The copy is ours and is freed on exit. */
+static ibitmap *rotated_icon(const ibitmap *b, int down)
+{
+    ibitmap *r;
+    int x, y, scan;
+    if (!b || b->depth != 8) return NULL;
+    scan = (b->height + 3) & ~3; /* rows padded to 4 bytes, like the theme's */
+    r = malloc(sizeof *r + (size_t)scan * b->width);
+    if (!r) return NULL;
+    r->width = b->height;
+    r->height = b->width;
+    r->depth = 8;
+    r->scanline = (unsigned short)scan;
+    for (y = 0; y < r->height; y++)
+        for (x = 0; x < r->width; x++)
+            r->data[y * scan + x] = b->data[x * b->scanline + (down ? b->width - 1 - y : y)];
+    return r;
+}
+
 /* ---------- drawing primitives ---------- */
 
 int recap_px(const recap_screen *s, int n)
@@ -136,8 +165,9 @@ static void draw_progress(int x, int y, int w, int h, int percent)
     if (percent > 0) FillArea(x + 2, y + 2, (w - 4) * percent / 100, h - 4, DGRAY);
 }
 
-static void draw_cover(const recap_screen *s, const ibitmap *bm, int x, int y, int w, int h, ifont *font,
-                       const char *title)
+/* Returns the y just below the drawn cover (or placeholder). */
+static int draw_cover(const recap_screen *s, const ibitmap *bm, int x, int y, int w, int h, ifont *font,
+                      const char *title)
 {
     const int pad = px(s, 8);
     if (bm) {
@@ -147,13 +177,14 @@ static void draw_cover(const recap_screen *s, const ibitmap *bm, int x, int y, i
         /* In dark mode the firmware inverts the whole screen: a cover inverted
          * here first is shown the right way round, not as a negative. */
         if (IvGetScreenModeInversion()) InvertArea(cx, cy, bm->width, bm->height);
-        return;
+        return cy + (int)bm->height;
     }
     /* Placeholder: grey card with the title. */
     FillArea(x, y, w, h, LGRAY);
     DrawRect(x, y, w, h, DGRAY);
     SetFont(font, BLACK);
     DrawTextRect(x + pad, y + pad, w - 2 * pad, h - 2 * pad, title, ALIGN_CENTER | VALIGN_MIDDLE | DOTS);
+    return y + h;
 }
 
 /* Places the header buttons for the current view, packed with no gaps:
@@ -194,11 +225,11 @@ static void draw_header(recap_screen *s)
     FillArea(0, h->y + h->h - 1, s->screen_w, 1, BLACK); /* 1 px, like the status bar's */
 }
 
-/* Footer: [<]  label  [>]; arrows only when there is somewhere to go. With
- * `always` the label is also shown when everything fits in one page. */
-static void draw_pager(recap_screen *s, int page, int pages, const char *line, int always)
+/* Footer of the recap: [<]  label  [>]; arrows only when there is somewhere
+ * to go. Nothing when everything fits in one page. */
+static void draw_pager(recap_screen *s, int page, int pages, const char *line)
 {
-    if (pages <= 1 && !always) return;
+    if (pages <= 1) return;
     if (page > 0) draw_icon(s->icon_prev, &s->footer_prev);
     if (page + 1 < pages) draw_icon(s->icon_next, &s->footer_next);
     SetFont(s->body_font, BLACK);
@@ -256,15 +287,30 @@ void recap_busy(recap_screen *s, const char *msg)
 
 /* ---------- LIST ---------- */
 
-static int list_pages(const recap_screen *s)
+/* The list scrolls vertically, rows_per_page full rows at a time (the book
+ * peeking at the bottom becomes the first one); at the end it stops with the
+ * last book on the last full row. */
+static int list_max_first(const recap_screen *s)
 {
-    return s->book_count == 0 ? 1 : (s->book_count + s->rows_per_page - 1) / s->rows_per_page;
+    return s->book_count > s->rows_per_page ? s->book_count - s->rows_per_page : 0;
 }
 
-static void load_thumbs_for_page(recap_screen *s)
+static int list_can_scroll(const recap_screen *s, int down)
 {
-    int i, first = s->list_page * s->rows_per_page;
-    for (i = first; i < s->book_count && i < first + s->rows_per_page; i++) {
+    return down ? s->list_first < list_max_first(s) : s->list_first > 0;
+}
+
+/* One past the last book on screen: the full rows and the one peeking below. */
+static int list_shown_end(const recap_screen *s)
+{
+    const int end = s->list_first + s->rows_per_page + 1;
+    return end < s->book_count ? end : s->book_count;
+}
+
+static void load_visible_thumbs(recap_screen *s)
+{
+    int i;
+    for (i = s->list_first; i < list_shown_end(s); i++) {
         if (s->thumb_tried[i]) continue;
         s->thumb_tried[i] = 1;
         /* Firmware cover extraction (same engine as the library view). */
@@ -307,7 +353,7 @@ static void load_list(recap_screen *s)
     memset(s->books, 0, sizeof s->books);
     ps = pbr_position_recent(RECAP_FIRMWARE_DB, RECAP_TMP_DIR, s->books, RECAP_MAX_BOOKS, &count);
     s->book_count = (int)count;
-    s->list_page = 0;
+    s->list_first = 0;
     s->list_error[0] = 0;
     if (ps != PBR_POS_OK)
         snprintf(s->list_error, sizeof s->list_error,
@@ -315,19 +361,68 @@ static void load_list(recap_screen *s)
     recap_refresh_saved_flags(s);
     if (s->book_count) {
         recap_busy(s, pbr_tr(PBR_S_BUSY_COVERS));
-        load_thumbs_for_page(s);
+        load_visible_thumbs(s);
     }
     s->list_loaded = 1;
     s->busy = NULL;
 }
 
+/* Square button floating over the list: a white veil that lets the list show
+ * through (3 of every 4 pixels white; e-ink has no alpha), a grey border and
+ * the arrow. Only the arrow's dark pixels are drawn, so its white padding does
+ * not cover the list. Without the arrow (not in the theme) nothing is drawn;
+ * the keys still scroll. */
+static void draw_float_button(const recap_screen *s, const recap_rect *r, const ibitmap *icon)
+{
+    const int line = px(s, 3) > 2 ? px(s, 3) : 2;
+    int x, y, ox, oy;
+
+    if (!icon || icon->depth != 8) return;
+    ox = r->x + (r->w - icon->width) / 2;
+    oy = r->y + (r->h - icon->height) / 2;
+    for (y = 0; y < r->h; y++)
+        for (x = 0; x < r->w; x++) {
+            if (x < line || y < line || x >= r->w - line || y >= r->h - line)
+                DrawPixel(r->x + x, r->y + y, DGRAY);
+            else if ((x | y) & 1)
+                DrawPixel(r->x + x, r->y + y, WHITE);
+        }
+    for (y = 0; y < icon->height; y++)
+        for (x = 0; x < icon->width; x++) {
+            const int v = icon->data[y * icon->scanline + x], X = ox + x, Y = oy + y;
+            if (v < 160 && X >= r->x + line && X < r->x + r->w - line && Y >= r->y + line &&
+                Y < r->y + r->h - line)
+                DrawPixel(X, Y, v * 0x010101);
+        }
+}
+
+/* One book per row: cover, then
+ *   [title]            larger, up to two lines
+ *   [author]           right below it
+ *   (space)
+ *   [progress] NN %
+ *   (space)
+ *   [Recap saved]      if there is one, its baseline on the cover's bottom
+ *                      edge (lower if the lines above need the room)
+ * and a ">" at the end. Below the full rows the top of the next book peeks
+ * out (the screen cuts it), and square see-through buttons float in the
+ * bottom corners ("^" left, "v" right) when the list can scroll that way. */
 static void draw_list(recap_screen *s)
 {
     const int m = px(s, MARGIN), chev_w = px(s, CHEVRON_W), thumb_w = px(s, THUMB_W);
     const int tx = m + thumb_w + px(s, 28), tw = s->screen_w - tx - m - chev_w;
     const int bar_w = tw - px(s, 130) > px(s, 420) ? px(s, 420) : tw - px(s, 130);
-    int i, y = s->list_top, first, pages = list_pages(s), pad = (s->row_h - px(s, ROW_H)) / 2;
-    char line[96];
+    const int author_h = px(s, ROW_AUTHOR_H), gap = px(s, ROW_GAP), bar_h = px(s, ROW_BAR_H);
+    const int pad = px(s, ROW_PAD), saved_gap = px(s, ROW_SAVED_GAP), saved_h = px(s, ROW_SAVED_H);
+    /* Spare height of the page, split above and below the row content. */
+    const int spare = (s->row_h - px(s, ROW_H)) / 2;
+    /* Room left for the title once the lines below it fit in a row; a long
+     * title may also take the spare height below the content. */
+    const int title_max =
+        px(s, ROW_H) + spare - 2 * pad - author_h - gap - bar_h - saved_gap - saved_h;
+    const int flags = ALIGN_LEFT | VALIGN_TOP | DOTS;
+    int i, y = s->list_top;
+    char line[16];
 
     if (s->book_count == 0) {
         SetFont(s->body_font, BLACK);
@@ -335,55 +430,70 @@ static void draw_list(recap_screen *s)
                      s->list_error[0] ? s->list_error : pbr_tr(PBR_S_LIST_EMPTY),
                      ALIGN_CENTER | VALIGN_TOP);
     }
-    first = s->list_page * s->rows_per_page;
-    for (i = first; i < s->book_count && i < first + s->rows_per_page; i++, y += s->row_h) {
+    for (i = s->list_first; i < list_shown_end(s); i++, y += s->row_h) {
         const PbrBookPosition *b = &s->books[i];
-        int pct = pbr_position_percent(b);
-        int top = y;
+        const int pct = pbr_position_percent(b);
         recap_rect chev = make_rect(s->screen_w - m - chev_w, y, chev_w, s->row_h - 2);
+        int ty = y + pad + spare, th, cover_bottom;
 
         draw_icon(s->icon_next, &chev); /* ">" : tap the row to open the book */
-        y += pad; /* spare height of the page is split above and below the row content */
-
-        draw_cover(s, s->thumbs[i], m, y + px(s, 14), thumb_w, px(s, THUMB_H), s->small_font, book_title(b));
-        SetFont(s->heading_font, BLACK);
-        DrawTextRect(tx, y + px(s, 14), tw, px(s, 84), book_title(b), ALIGN_LEFT | VALIGN_TOP | DOTS);
+        cover_bottom = draw_cover(s, s->thumbs[i], m, y + (s->row_h - px(s, THUMB_H)) / 2, thumb_w,
+                                  px(s, THUMB_H), s->small_font, book_title(b));
+        SetFont(s->title_font, BLACK);
+        th = TextRectHeight(tw, book_title(b), flags);
+        if (th > title_max) th = title_max;
+        DrawTextRect(tx, ty, tw, th, book_title(b), flags);
+        ty += th;
         SetFont(s->small_font, DGRAY);
-        DrawTextRect(tx, y + px(s, 102), tw, px(s, 36), book_author(b), ALIGN_LEFT | VALIGN_TOP | DOTS);
+        DrawTextRect(tx, ty, tw, author_h, book_author(b), flags);
+        ty += author_h + gap;
         if (pct >= 0) {
-            draw_progress(tx, y + px(s, 152), bar_w, px(s, 20), pct);
+            draw_progress(tx, ty + (bar_h - px(s, 20)) / 2, bar_w, px(s, 20), pct);
             snprintf(line, sizeof line, "%d %%", pct);
             SetFont(s->body_font, BLACK);
-            DrawTextRect(tx + bar_w + px(s, 16), y + px(s, 142), px(s, 120), px(s, 40), line,
-                         ALIGN_LEFT | VALIGN_MIDDLE);
+            DrawTextRect(tx + bar_w + px(s, 16), ty, px(s, 120), bar_h, line, ALIGN_LEFT | VALIGN_MIDDLE);
+            ty += bar_h + saved_gap;
         }
         if (s->saved[i]) {
-            SetFont(s->small_font, BLACK);
-            DrawTextRect(tx, y + px(s, 184), tw, px(s, 34), pbr_tr(PBR_S_RECAP_SAVED), ALIGN_LEFT | VALIGN_TOP);
+            const ifont *f = s->body_font;
+            /* Distance from the top of the line to the baseline; without
+             * usable metrics, the bottom of the line meets the cover's edge. */
+            const int base = f && f->baseline > 0 && f->baseline <= f->height ? f->baseline
+                             : f && f->height > 0                             ? f->height
+                                                                              : saved_h;
+            const int line_h = f && f->height > saved_h ? f->height : saved_h;
+            int sy = cover_bottom - base;
+            if (sy < ty) sy = ty; /* never closer to the bar than saved_gap */
+            SetFont(s->body_font, BLACK);
+            DrawTextRect(tx, sy, tw, line_h, pbr_tr(PBR_S_RECAP_SAVED), ALIGN_LEFT | VALIGN_TOP | DOTS);
         }
-        y = top;
         FillArea(m, y + s->row_h - 2, s->screen_w - 2 * m, 1, LGRAY);
     }
-    /* Footer on every list: how many books there are and which page this is, so
-     * it is clear when more books follow. */
-    if (s->book_count > 0) {
-        if (pages > 1)
-            snprintf(line, sizeof line, pbr_tr(PBR_S_LIST_PAGE_BOOKS), s->list_page + 1, pages, s->book_count);
-        else
-            snprintf(line, sizeof line, pbr_tr(s->book_count == 1 ? PBR_S_BOOKS_ONE : PBR_S_BOOKS_MANY),
-                     s->book_count);
-        draw_pager(s, s->list_page, pages, line, 1);
-    }
+    if (list_can_scroll(s, 0)) draw_float_button(s, &s->list_up, s->icon_up);
+    if (list_can_scroll(s, 1)) draw_float_button(s, &s->list_down, s->icon_down);
 }
 
+/* The book under y, the one peeking at the bottom included; -1 if none. */
 static int list_row_at(const recap_screen *s, int y)
 {
     int row;
-    if (y < s->list_top || y >= s->footer_prev.y - px(s, 16)) return -1;
-    row = (y - s->list_top) / s->row_h;
-    if (row >= s->rows_per_page) return -1;
-    row += s->list_page * s->rows_per_page;
-    return row < s->book_count ? row : -1;
+    if (y < s->list_top || y >= s->screen_h) return -1;
+    row = s->list_first + (y - s->list_top) / s->row_h;
+    return row < list_shown_end(s) ? row : -1;
+}
+
+/* "^" / "v": the full rows of one screen up or down. */
+static int list_scroll(recap_screen *s, int down)
+{
+    int first = s->list_first + (down ? s->rows_per_page : -s->rows_per_page);
+    if (first > list_max_first(s)) first = list_max_first(s);
+    if (first < 0) first = 0;
+    if (first != s->list_first) {
+        s->list_first = first;
+        load_visible_thumbs(s);
+        recap_redraw(s, 0);
+    }
+    return 1;
 }
 
 /* ---------- BOOK ---------- */
@@ -454,7 +564,7 @@ static void draw_recap_ready(recap_screen *s, const PbrBookPosition *b)
     FillArea(t->x, t->y + t->h + px(s, 4), t->w, 1, DGRAY);
     recap_layout_page(s, s->pages[s->page], &nxt);
     snprintf(line, sizeof line, pbr_tr(PBR_S_PAGE_OF), s->page + 1, s->page_count);
-    draw_pager(s, s->page, s->page_count, line, 0);
+    draw_pager(s, s->page, s->page_count, line);
 }
 
 /* No recap yet, or the last attempt failed: a short explanation and the
@@ -560,6 +670,8 @@ void recap_screen_init(recap_screen *s)
     s->icon_back = theme_icon("back");
     s->icon_prev = s->icon_back;                 /* the same "<" chevron everywhere */
     s->icon_next = mirrored_icon(s->icon_back);
+    s->icon_up = rotated_icon(s->icon_back, 0);
+    s->icon_down = rotated_icon(s->icon_back, 1);
 
     m = px(s, MARGIN);
     header_h = px(s, 98); /* roomy: the theme icons are never squeezed */
@@ -574,13 +686,20 @@ void recap_screen_init(recap_screen *s)
     s->footer_prev = make_rect(m, footer_y, pager_w, footer_h);
     s->footer_next = make_rect(w - m - pager_w, footer_y, pager_w, footer_h);
     s->footer_mid = make_rect(m + pager_w, footer_y, w - 2 * m - 2 * pager_w, footer_h);
-
+    /* The list has no footer: it runs to the bottom edge, with as many full
+     * rows as fit and PEEK_TENTHS of the next one cut by the screen. Rows grow
+     * (never shrink below ROW_H) so that exactly that much peeks out. */
     s->list_top = s->content_top;
-    s->rows_per_page = (footer_y - px(s, 12) - s->list_top) / px(s, ROW_H);
-    if (s->rows_per_page < 1) s->rows_per_page = 1;
-    /* Spread the leftover height over the rows: no blank band above the footer. */
-    s->row_h = (footer_y - px(s, 12) - s->list_top) / s->rows_per_page;
-    if (s->row_h < px(s, ROW_H)) s->row_h = px(s, ROW_H);
+    {
+        const int avail = s->screen_h - s->list_top;
+        s->rows_per_page = (avail * 10 / px(s, ROW_H) - PEEK_TENTHS) / 10;
+        if (s->rows_per_page < 1) s->rows_per_page = 1;
+        s->row_h = avail * 10 / (s->rows_per_page * 10 + PEEK_TENTHS);
+        if (s->row_h < px(s, ROW_H)) s->row_h = px(s, ROW_H);
+    }
+    /* Square buttons flush with the bottom corners: "^" left, "v" right. */
+    s->list_up = make_rect(0, s->screen_h - px(s, SCROLL_D), px(s, SCROLL_D), px(s, SCROLL_D));
+    s->list_down = make_rect(w - px(s, SCROLL_D), s->list_up.y, px(s, SCROLL_D), px(s, SCROLL_D));
 
     s->strip = make_rect(m, s->content_top, w - 2 * m, px(s, STRIP_H));
     below_strip = s->strip.y + s->strip.h;
@@ -651,7 +770,7 @@ static void go_back(recap_screen *s)
     else go_to_list(s);
 }
 
-/* Current page of the view's pager (and how many there are), or NULL when the
+/* Current page of the recap pager (and how many there are), or NULL when the
  * view has none. */
 static int *pager_page(recap_screen *s, int *pages)
 {
@@ -659,21 +778,19 @@ static int *pager_page(recap_screen *s, int *pages)
         *pages = s->page_count;
         return &s->page;
     }
-    if (s->view == VIEW_LIST) {
-        *pages = list_pages(s);
-        return &s->list_page;
-    }
     return NULL;
 }
 
+/* Next/previous: scrolls the list, or turns the recap page. */
 static int page_move(recap_screen *s, int forward)
 {
-    int pages, *page = pager_page(s, &pages);
+    int pages, *page;
+    if (s->view == VIEW_LIST) return list_scroll(s, forward);
+    page = pager_page(s, &pages);
     if (!page) return 0;
     if (forward && *page + 1 < pages) (*page)++;
     else if (!forward && *page > 0) (*page)--;
     else return 1;
-    if (s->view == VIEW_LIST) load_thumbs_for_page(s);
     recap_redraw(s, 0);
     return 1;
 }
@@ -705,22 +822,39 @@ static void invert_disc(const recap_rect *r)
 static const ibitmap *icon_button_at(recap_screen *s, int x, int y, recap_rect *area)
 {
     const recap_rect *buttons[] = {&s->back_button, &s->home_button, &s->refresh_button, &s->menu_button,
-                                   &s->footer_prev, &s->footer_next};
+                                   &s->footer_prev, &s->footer_next, &s->list_up, &s->list_down};
     const ibitmap *icons[] = {s->icon_back, s->icon_home, s->icon_refresh, s->icon_menu,
-                              s->icon_prev, s->icon_next};
+                              s->icon_prev, s->icon_next, s->icon_up, s->icon_down};
+    const int list = s->view == VIEW_LIST;
     int pages = 0, *page = pager_page(s, &pages);
     size_t i;
 
     layout_header(s);
     for (i = 0; i < sizeof buttons / sizeof buttons[0]; i++) {
         if (!icons[i] || buttons[i]->w <= 0 || !in_rect(buttons[i], x, y)) continue;
-        /* Pager arrows are drawn only when there is a page in that direction. */
+        /* Arrows are drawn only when there is somewhere to go that way. */
         if (buttons[i] == &s->footer_prev && !(page && *page > 0)) continue;
         if (buttons[i] == &s->footer_next && !(page && *page + 1 < pages)) continue;
-        *area = icon_area(icons[i], buttons[i]);
+        if (buttons[i] == &s->list_up && !(list && list_can_scroll(s, 0))) continue;
+        if (buttons[i] == &s->list_down && !(list && list_can_scroll(s, 1))) continue;
+        /* The square list buttons light up whole; the others, around their icon. */
+        *area = buttons[i] == &s->list_up || buttons[i] == &s->list_down ? *buttons[i]
+                                                                          : icon_area(icons[i], buttons[i]);
         return icons[i];
     }
     return NULL;
+}
+
+static int same_rect(const recap_rect *a, const recap_rect *b)
+{
+    return a->x == b->x && a->y == b->y && a->w == b->w && a->h == b->h;
+}
+
+/* A pressed list button is inverted whole (it is square); an icon, as a disc. */
+static void invert_pressed(const recap_screen *s, const recap_rect *r)
+{
+    if (same_rect(r, &s->list_up) || same_rect(r, &s->list_down)) InvertArea(r->x, r->y, r->w, r->h);
+    else invert_disc(r);
 }
 
 void recap_unpress(recap_screen *s)
@@ -728,7 +862,7 @@ void recap_unpress(recap_screen *s)
     const recap_rect r = s->pressed;
     if (r.w <= 0) return;
     s->pressed.w = 0;
-    invert_disc(&r);
+    invert_pressed(s, &r);
     PartialUpdate(r.x, r.y, r.w, r.h);
 }
 
@@ -739,7 +873,7 @@ int recap_screen_pointer_down(recap_screen *s, int x, int y)
     recap_unpress(s); /* a release we never got */
     if (!icon_button_at(s, x, y, &r)) return 0;
     s->pressed = r;
-    invert_disc(&r);
+    invert_pressed(s, &r);
     DynamicUpdate(r.x, r.y, r.w, r.h);
     return 1;
 }
@@ -768,8 +902,9 @@ static int tap(recap_screen *s, int x, int y)
                 recap_redraw(s, 1);
                 return 1;
             }
-            if (in_rect(&s->footer_prev, x, y)) return page_move(s, 0);
-            if (in_rect(&s->footer_next, x, y)) return page_move(s, 1);
+            /* A hidden button leaves the row below it tappable. */
+            if (list_can_scroll(s, 0) && in_rect(&s->list_up, x, y)) return list_scroll(s, 0);
+            if (list_can_scroll(s, 1) && in_rect(&s->list_down, x, y)) return list_scroll(s, 1);
             row = list_row_at(s, y);
             if (row < 0) return 0;
             recap_busy(s, pbr_tr(PBR_S_BUSY_OPENING));
@@ -836,9 +971,12 @@ void recap_screen_destroy(recap_screen *s)
     free_cover(s);
     free(s->logo);
     s->logo = NULL;
-    free(s->icon_next); /* our mirrored copy */
+    free(s->icon_next); /* our mirrored and rotated copies */
+    free(s->icon_up);
+    free(s->icon_down);
     /* Theme bitmaps belong to InkView: drop them without freeing. */
     s->icon_home = s->icon_menu = s->icon_refresh = s->icon_back = s->icon_prev = s->icon_next = NULL;
+    s->icon_up = s->icon_down = NULL;
     for (i = 0; i < sizeof fonts / sizeof fonts[0]; i++) {
         if (*fonts[i]) CloseFont(*fonts[i]);
         *fonts[i] = NULL;

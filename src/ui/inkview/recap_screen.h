@@ -78,9 +78,11 @@ typedef struct {
     ibitmap *logo;   /* launcher icon, for the start screen; ours, freed on exit */
     /* Icons, only from the firmware theme (GetResource); NULL when the theme
      * lacks one, and then nothing is drawn. Owned by InkView, never freed,
-     * except icon_next: our own mirrored copy of the theme's "back" chevron. */
+     * except icon_next, icon_up and icon_down: our own mirrored / rotated
+     * copies of the theme's "back" chevron. */
     ibitmap *icon_home, *icon_menu, *icon_refresh, *icon_back;
     ibitmap *icon_prev, *icon_next;   /* "<" and ">" of the pager and list rows */
+    ibitmap *icon_up, *icon_down;     /* "^" and "v" of the list; ours, rotated from "back" */
     recap_view view;
     const char *busy;          /* status text while working, NULL when idle */
 
@@ -95,15 +97,17 @@ typedef struct {
     int content_top;           /* first row below the header */
     /* BOOK */
     recap_rect strip, recap_title_row, content, primary_button;
-    /* LIST */
+    /* LIST: a vertical list to the bottom edge; rows_per_page full rows plus
+     * the top of the next one; square "^" / "v" buttons in the bottom corners */
     int list_top, rows_per_page, row_h;
+    recap_rect list_up, list_down;
 
     /* LIST; reloaded from scratch when the app comes back to the front */
     int list_loaded;
     int in_background;         /* the reader switched to another app */
     char list_error[200];
     PbrBookPosition books[RECAP_MAX_BOOKS];
-    int book_count, list_page;
+    int book_count, list_first;   /* list_first: first book shown */
     ibitmap *thumbs[RECAP_MAX_BOOKS];
     int thumb_tried[RECAP_MAX_BOOKS];
     int saved[RECAP_MAX_BOOKS];

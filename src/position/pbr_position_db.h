@@ -54,9 +54,12 @@ PbrPosStatus pbr_position_current(const char *db_path, const char *tmp_base,
 /* Phase 5: books "in progress" for the home list. Same snapshot rules as
  * pbr_position_current(). Walks books_settings by opentime (newest first),
  * one entry per book, and keeps only books that are not completed, have an
- * EPUB CFI position, a readable EPUB file and at least 1 % read (books whose
- * progress is unknown are kept), up to `max` entries.
+ * EPUB CFI position, a readable EPUB file and at least PBR_POSITION_MIN_PAGES
+ * pages read, i.e. pages before the current one (books whose page count is
+ * unknown are kept), up to `max` entries. Pages are display-only figures,
+ * used here just to leave out books that were barely opened.
  * Returns PBR_POS_OK (possibly with *count == 0) or a database error. */
+#define PBR_POSITION_MIN_PAGES 2
 PbrPosStatus pbr_position_recent(const char *db_path, const char *tmp_base, PbrBookPosition *out,
                                  size_t max, size_t *count);
 

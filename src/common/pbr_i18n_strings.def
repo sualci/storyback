@@ -33,9 +33,6 @@ X(LIST_EMPTY,
   "No books in progress.\n\nOpen an EPUB book and read a few pages. Then come back here and tap the refresh button.",
   "No hay libros en curso.\n\nAbre un libro EPUB y lee unas páginas. Después vuelve aquí y pulsa el botón de actualizar.")
 X(RECAP_SAVED, "Recap saved", "Resumen guardado")
-X(LIST_PAGE_BOOKS, "Page %d of %d  -  %d books", "Página %d de %d  -  %d libros")
-X(BOOKS_ONE, "1 book", "1 libro")
-X(BOOKS_MANY, "%d books", "%d libros")
 X(STRIP_PAGE, "Page %ld of %ld", "Página %ld de %ld")
 X(LAST_READ, "Last read: %s", "Última lectura: %s")
 X(RECAP_UP_TO_PAGE, "Recap up to page %ld", "Resumen hasta la página %ld")

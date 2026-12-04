@@ -244,8 +244,8 @@ static PbrPosStatus query_recent(sqlite3 *db, void *ctx)
     if (nseen < RECENT_SCAN_ROWS) seen[nseen++] = id;
     if (read_book_row(db, st, &rc->out[rc->count]) != PBR_POS_OK || rc->out[rc->count].completed)
       continue; /* PDF, comic, finished, missing file...: not listed */
-    if (pbr_position_percent(&rc->out[rc->count]) == 0)
-      continue; /* barely opened: nothing worth a recap yet */
+    if (rc->out[rc->count].npage > 0 && rc->out[rc->count].cpage < PBR_POSITION_MIN_PAGES)
+      continue; /* barely opened (cpage is 0-based: pages already read) */
     rc->count++;
   }
   sqlite3_finalize(st);

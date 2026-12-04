@@ -10,8 +10,10 @@ First version, not released yet (it will be 1.0.0).
 
 ### Added
 
-- **In progress** list of the EPUB books you have started and not finished (at least 1 % read), with cover,
-  author, progress and saved-recap mark, from a read-only copy of the reader's library database.
+- **In progress** list of the EPUB books you have started and not finished (at least 2 pages read), with cover,
+  title, author, progress and saved-recap mark, from a read-only copy of the reader's library database. The list
+  scrolls vertically: the top of the next book peeks out at the bottom of the screen, and square, see-through
+  buttons in the bottom corners (up on the left, down on the right) appear when there are more books that way.
 - Book screen with the book data and, below it, the saved recap of the current position, the button to create
   it, or the last error with a retry button.
 - Spoiler-free recaps: only the text before the verified reading position (EPUB CFI) is sent; if the position
