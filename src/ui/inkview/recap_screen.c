@@ -460,7 +460,7 @@ static void draw_list(recap_screen *s)
         const int creating = recap_job_for(s, b->book_id);
         int ty = y + pad + spare, cover_bottom;
 
-        draw_icon(s->icon_next, &chev); /* ">" : tap the row to open the book */
+        draw_icon(s->icon_row, &chev); /* ">" : tap the row to open the book */
         cover_bottom = draw_cover(s, s->thumbs[i], m, y + (s->row_h - px(s, THUMB_H)) / 2, thumb_w,
                                   px(s, THUMB_H), s->small_font, recap_book_title(b));
         SetFont(s->title_font, BLACK);
@@ -815,10 +815,13 @@ void recap_screen_init(recap_screen *s)
     s->icon_menu = theme_icon("bw_menu_open_b"); /* full-size bars; "ci_menu" is half as big */
     s->icon_refresh = theme_icon("refresh");
     s->icon_back = theme_icon("back");
-    s->icon_prev = s->icon_back;                 /* the same "<" chevron everywhere */
-    s->icon_next = mirrored_icon(s->icon_back);
-    s->icon_up = rotated_icon(s->icon_back, 0);
-    s->icon_down = rotated_icon(s->icon_back, 1);
+    s->icon_row = mirrored_icon(s->icon_back);
+    /* Small thin chevrons for paging; the list's "^" and "v" are the same "<"
+     * turned, so the four arrows match. */
+    s->icon_prev = theme_icon("desktop_arrow_left_outline");
+    s->icon_next = theme_icon("desktop_arrow_right_outline");
+    s->icon_up = rotated_icon(s->icon_prev, 0);
+    s->icon_down = rotated_icon(s->icon_prev, 1);
 
     m = px(s, MARGIN);
     header_h = px(s, 98); /* roomy: the theme icons are never squeezed */
@@ -1138,12 +1141,12 @@ void recap_screen_destroy(recap_screen *s)
     free_cover(s);
     free(s->logo);
     s->logo = NULL;
-    free(s->icon_next); /* our mirrored and rotated copies */
+    free(s->icon_row); /* our mirrored and rotated copies */
     free(s->icon_up);
     free(s->icon_down);
     /* Theme bitmaps belong to InkView: drop them without freeing. */
     s->icon_home = s->icon_menu = s->icon_refresh = s->icon_back = s->icon_prev = s->icon_next = NULL;
-    s->icon_up = s->icon_down = NULL;
+    s->icon_row = s->icon_up = s->icon_down = NULL;
     for (i = 0; i < sizeof fonts / sizeof fonts[0]; i++) {
         if (*fonts[i]) CloseFont(*fonts[i]);
         *fonts[i] = NULL;

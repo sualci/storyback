@@ -82,11 +82,12 @@ typedef struct {
     ibitmap *logo;   /* launcher icon, for the start screen; ours, freed on exit */
     /* Icons, only from the firmware theme (GetResource); NULL when the theme
      * lacks one, and then nothing is drawn. Owned by InkView, never freed,
-     * except icon_next, icon_up and icon_down: our own mirrored / rotated
-     * copies of the theme's "back" chevron. */
+     * except icon_row, icon_up and icon_down: our own mirrored / rotated
+     * copies of theme icons. */
     ibitmap *icon_home, *icon_menu, *icon_refresh, *icon_back;
-    ibitmap *icon_prev, *icon_next;   /* "<" and ">" of the pager and list rows */
-    ibitmap *icon_up, *icon_down;     /* "^" and "v" of the list; ours, rotated from "back" */
+    ibitmap *icon_prev, *icon_next;   /* small "<" and ">" of the pager */
+    ibitmap *icon_row;                /* ">" at the end of each list row; ours, mirrored "back" */
+    ibitmap *icon_up, *icon_down;     /* small "^" and "v" of the list; ours, rotated icon_prev */
     recap_view view;
     const char *busy;          /* status text while working, NULL when idle */
 

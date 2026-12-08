@@ -41,7 +41,8 @@ First version, not released yet (it will be 1.0.0).
 - Start screen with the app logo and name while the book list loads. The list is loaded again every time you
   come back to the app, so it shows what you have read meanwhile.
 - Every icon in the app (back, home, menu, refresh and the page and list arrows) comes from the reader's own
-  theme, so it matches the rest of the system. The header shows only the buttons each screen needs, with no gaps:
+  theme, so it matches the rest of the system. The list's scroll arrows and the recap's page arrows are small,
+  thin chevrons. The header shows only the buttons each screen needs, with no gaps:
   home, refresh and menu on the list; back and menu on the book screen. A touched icon turns white on a
   black circle until its action runs, so you can see the tap was registered.
 - Follows the reader's dark mode: light text on a dark background, with the covers still shown normally.
