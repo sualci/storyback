@@ -51,7 +51,7 @@ static void now_string(char *buf, size_t n)
 }
 
 /* Report of the last position check (pbr_recap_format). Never contains the API
- * key; of the book text, only the short tail kept by the position check. */
+ * key or any book text. */
 static void write_log(const recap_screen *s, int saved)
 {
     char when[32];

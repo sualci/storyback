@@ -48,7 +48,9 @@ verified against the EPUB**. Any doubt returns an error and no text. A position 
 percentages.
 
 There is a cache of the last successful extraction (`extract.cache`), valid as long as the book, the EPUB size and
-mtime, and the CFI match. It stores metadata and the last 700 bytes, never the full text.
+mtime, and the CFI match. Like `recap.log`, it holds only the report's metadata, never book text (the report has
+none). A cache file that is not valid for the current build (including an older format version) is deleted when
+loaded.
 
 **The recap is created in the background** (`src/app/pbr_recap_job.c` + `recap_actions.c`). On the main thread
 the app checks the AI settings and consent and connects to Wi-Fi (`NetConnect` may show system dialogs). Then a

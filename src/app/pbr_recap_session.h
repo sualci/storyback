@@ -13,7 +13,6 @@
  * resolved and verified against the EPUB. Otherwise no text is exposed and
  * report.error says why. Nothing is ever inferred from percentages or pages. */
 
-#define PBR_RECAP_TAIL_MAX 700
 #define PBR_RECAP_MAX_TEXT (8u * 1024u * 1024u) /* hard cap on extracted text */
 
 typedef struct {
@@ -29,8 +28,7 @@ typedef struct {
   PbrResolved resolved;
   size_t spine_count;
   size_t text_bytes;     /* size of the text strictly before the position */
-  size_t documents_read;
-  char tail[PBR_RECAP_TAIL_MAX + 1]; /* last bytes of that text (UTF-8 aligned) */
+  size_t documents_read; /* no book text here: the report goes to extract.cache and recap.log */
   double db_ms, epub_ms;
 } PbrRecapReport;
 
@@ -59,13 +57,14 @@ int pbr_recap_session_refresh_book(PbrRecapSession *s, const PbrBookPosition *bo
 /* Persistent cache, so that a later launch does not re-read the book when
  * book, EPUB file (size + mtime) and CFI are unchanged. Binary file tied to
  * this build (magic + version + struct size); anything unexpected is ignored
- * and the book is simply processed again. Only metadata and the short tail
- * (PBR_RECAP_TAIL_MAX bytes) are stored, never the extracted text.
+ * and the book is simply processed again. Only metadata is stored, never
+ * book text (version 2 also held the last 700 bytes of the text read).
  * Bump PBR_RECAP_CACHE_VERSION whenever extraction semantics change. */
-#define PBR_RECAP_CACHE_VERSION 2u
+#define PBR_RECAP_CACHE_VERSION 3u
 
 /* Returns 1 when a valid cache entry was loaded into `s`, 0 otherwise
- * (then `s` is left initialised and empty). */
+ * (then `s` is left initialised and empty). A file that exists but is not a
+ * valid cache of this build (corrupt, or an older version) is deleted. */
 int pbr_recap_session_load(PbrRecapSession *s, const char *cache_path);
 /* Atomic write (temp file + rename). Returns 1 on success. Only a session
  * with a successful report is saved. */
@@ -82,7 +81,7 @@ int pbr_recap_session_read_text(const PbrRecapSession *s, char **text, size_t *l
  * "" when the report is ok. The technical detail stays in report->error. */
 const char *pbr_recap_error_hint(const PbrRecapReport *r);
 
-/* Human-readable multi-line report (UTF-8, English). */
+/* Human-readable multi-line report (UTF-8, English), written to recap.log. */
 void pbr_recap_format(const PbrRecapReport *r, char *buf, size_t n);
 
 #endif

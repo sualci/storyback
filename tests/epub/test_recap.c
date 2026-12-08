@@ -211,6 +211,15 @@ static int ends_with(const char *s, const char *suffix)
   return a >= b && strcmp(s + a - b, suffix) == 0;
 }
 
+/* Text read so far for the session's last success, as the app gets it before
+ * a request ("" if none). free() it. */
+static char *text_of(const PbrRecapSession *s)
+{
+  char *t = NULL, err[200];
+  size_t len = 0;
+  return pbr_recap_session_read_text(s, &t, &len, err, sizeof err) ? t : (char *)calloc(1, 1);
+}
+
 /* ---------- tests ---------- */
 
 static void test_ok_and_read_only(void)
@@ -238,10 +247,14 @@ static void test_ok_and_read_only(void)
   CHECK(r.resolved.spine_index == 1 && r.spine_count == 3);
   CHECK(r.resolved.precision == PBR_PRECISION_TEXT && r.resolved.text_offset == 28);
   CHECK(strcmp(r.resolved.element_id, "p2") == 0);
-  CHECK(contains(r.tail, "Primer capitulo leido."));
-  CHECK(ends_with(r.tail, "Segundo capitulo hasta aqui"));
-  CHECK(!contains(r.tail, "FUTURO"));
-  CHECK(r.text_bytes == strlen(r.tail)); /* small book: tail is the whole text */
+  {
+    char *t = text_of(&s);
+    CHECK(contains(t, "Primer capitulo leido."));
+    CHECK(ends_with(t, "Segundo capitulo hasta aqui"));
+    CHECK(!contains(t, "FUTURO"));
+    CHECK(r.text_bytes == strlen(t));
+    free(t);
+  }
   CHECK(r.documents_read == 2);
 
   after = file_id(db);
@@ -269,7 +282,7 @@ static void expect_error(const char *position, PbrPosStatus expected)
   CHECK_POS(expected, pbr_position_current(path_in("explorer-3.db"), g_dir, &b));
   pbr_recap_session_init(&s);
   CHECK(pbr_recap_session_refresh(&s, path_in("explorer-3.db"), g_dir, &r) == 0);
-  CHECK(r.ok == 0 && r.text_bytes == 0 && r.tail[0] == 0 && r.error[0] != 0);
+  CHECK(r.ok == 0 && r.text_bytes == 0 && r.error[0] != 0);
   CHECK(strcmp(r.stage, "position") == 0);
   CHECK(r.pos_status == expected && pbr_recap_error_hint(&r)[0] != 0);
 }
@@ -303,7 +316,7 @@ static void test_epub_errors(void)
     write_db(bad[i], 5000);
     pbr_recap_session_init(&s);
     CHECK(pbr_recap_session_refresh(&s, path_in("explorer-3.db"), g_dir, &r) == 0);
-    CHECK(r.ok == 0 && r.text_bytes == 0 && r.tail[0] == 0);
+    CHECK(r.ok == 0 && r.text_bytes == 0);
     CHECK(strcmp(r.stage, "epub") == 0);
     CHECK(contains(r.error, "cannot be verified"));
     CHECK(r.epub_status != PBR_OK && contains(pbr_recap_error_hint(&r), "position"));
@@ -439,7 +452,6 @@ static void test_cache(void)
   /* Same position: not processed again. */
   CHECK(pbr_recap_session_refresh(&s, db, g_dir, &r) == 1);
   CHECK(r.from_cache == 1 && r.epub_ms == 0 && r.text_bytes == first_bytes);
-  CHECK(ends_with(r.tail, "Segundo capitulo hasta aqui"));
 
   /* Persistent cache: a new launch reuses it. */
   unlink(cache);
@@ -457,8 +469,12 @@ static void test_cache(void)
   write_db("pbr:/webkit?##epubcfi(/6/4!/4/6/1:7)", 7000);
   CHECK(pbr_recap_session_refresh(&s2, db, g_dir, &r) == 1 && r.from_cache == 0);
   CHECK(r.text_bytes > first_bytes);
-  CHECK(ends_with(r.tail, "FUTURO2"));
-  CHECK(!contains(r.tail, "parrafo siguiente") && !contains(r.tail, "FUTURO3"));
+  {
+    char *t = text_of(&s2);
+    CHECK(ends_with(t, "FUTURO2"));
+    CHECK(!contains(t, "parrafo siguiente") && !contains(t, "FUTURO3"));
+    free(t);
+  }
 
   /* EPUB replaced (mtime changes): processed again. */
   ut.actime = ut.modtime = 1000000;
@@ -467,9 +483,9 @@ static void test_cache(void)
 
   /* Position becomes invalid: error, the cache never hides it. */
   write_db("", 8000);
-  CHECK(pbr_recap_session_refresh(&s2, db, g_dir, &r) == 0 && r.ok == 0 && r.tail[0] == 0);
+  CHECK(pbr_recap_session_refresh(&s2, db, g_dir, &r) == 0 && r.ok == 0 && r.text_bytes == 0);
   write_db("pbr:/webkit?##epubcfi(/6/99!/4/4/1:2)", 8000);
-  CHECK(pbr_recap_session_refresh(&s2, db, g_dir, &r) == 0 && r.ok == 0 && r.tail[0] == 0);
+  CHECK(pbr_recap_session_refresh(&s2, db, g_dir, &r) == 0 && r.ok == 0 && r.text_bytes == 0);
 
   /* Corrupt / foreign / truncated cache files are ignored. */
   {
@@ -479,9 +495,10 @@ static void test_cache(void)
     fclose(f);
   }
   CHECK(pbr_recap_session_load(&s2, cache) == 0 && s2.valid == 0);
+  CHECK(!exists(cache)); /* a rejected file is deleted */
   CHECK(pbr_recap_session_save(&s, cache) == 1);
   CHECK(truncate(cache, 100) == 0);
-  CHECK(pbr_recap_session_load(&s2, cache) == 0);
+  CHECK(pbr_recap_session_load(&s2, cache) == 0 && !exists(cache));
   CHECK(pbr_recap_session_load(&s2, path_in("no-such.cache")) == 0);
 
   /* A failed session is never saved. */
@@ -551,9 +568,17 @@ static void test_recent(void)
   CHECK_POS(PBR_POS_OK, pbr_position_recent(db, g_dir, list, 8, &n));
   pbr_recap_session_init(&s);
   CHECK(n >= 2 && pbr_recap_session_refresh_book(&s, &list[1], &r) == 1);
-  CHECK(r.ok && r.book.book_id == 4 && !contains(r.tail, "FUTURO"));
+  {
+    char *t = text_of(&s);
+    CHECK(r.ok && r.book.book_id == 4 && !contains(t, "FUTURO"));
+    free(t);
+  }
   CHECK(n >= 1 && pbr_recap_session_refresh_book(&s, &list[0], &r) == 1);
-  CHECK(ends_with(r.tail, "Segundo capitulo hasta aqui"));
+  {
+    char *t = text_of(&s);
+    CHECK(ends_with(t, "Segundo capitulo hasta aqui"));
+    free(t);
+  }
   {
     PbrBookPosition bad = list[0];
     bad.position[0] = 0;
@@ -858,7 +883,7 @@ static void test_anti_spoiler_sweep(void)
   size_t off, n = strlen(node);
   PbrRecapSession s;
   PbrRecapReport r;
-  char cfi[128], expected[128];
+  char cfi[128], expected[128], *t;
   int bad = 0;
 
   for (off = 0; off <= n; off++) {
@@ -869,13 +894,14 @@ static void test_anti_spoiler_sweep(void)
       bad++;
       continue;
     }
-    if (contains(r.tail, "FUTURO") && off < 34) bad++;
-    if (contains(r.tail, "FUTURO2") || contains(r.tail, "FUTURO3")) bad++;
-    /* Allowing for trim_partial_word, the tail is a prefix of the node text. */
+    t = text_of(&s);
+    if (contains(t, "FUTURO") && off < 34) bad++;
+    if (contains(t, "FUTURO2") || contains(t, "FUTURO3")) bad++;
+    /* Allowing for trim_partial_word, the end is a prefix of the node text. */
     snprintf(expected, sizeof expected, "%.*s", (int)off, node);
     {
       /* Text ends "...Dos" (cut before the first word) or "...Dos\n<prefix>". */
-      const char *p = strstr(r.tail, "Dos");
+      const char *p = strstr(t, "Dos");
       if (!p) {
         bad++;
       } else {
@@ -884,6 +910,7 @@ static void test_anti_spoiler_sweep(void)
         if (strncmp(p, expected, strlen(p)) != 0) bad++;
       }
     }
+    free(t);
   }
   CHECK(bad == 0);
 }

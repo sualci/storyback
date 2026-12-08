@@ -8,7 +8,6 @@
 #include "common/pbr_clock.h"
 #include "common/pbr_i18n.h"
 #include "common/pbr_text.h"
-#include "common/pbr_utf8.h"
 
 void pbr_recap_session_init(PbrRecapSession *s)
 {
@@ -20,13 +19,6 @@ static void set_error(PbrRecapReport *r, const char *stage, const char *what)
   r->ok = 0;
   snprintf(r->stage, sizeof r->stage, "%s", stage);
   snprintf(r->error, sizeof r->error, "%s", what);
-}
-
-static void set_tail(PbrRecapReport *r, const char *text, size_t len)
-{
-  size_t from = pbr_utf8_tail_start(text, len, PBR_RECAP_TAIL_MAX);
-  memcpy(r->tail, text + from, len - from);
-  r->tail[len - from] = 0;
 }
 
 /* Text strictly before `position` in the EPUB at `path` (the only extraction
@@ -146,8 +138,7 @@ static int refresh_book(PbrRecapSession *s, const PbrBookPosition *bookp, PbrRec
   r->resolved = x.position;
   r->text_bytes = x.length;
   r->documents_read = x.documents_read;
-  set_tail(r, x.text, x.length);
-  pbr_extract_result_free(&x); /* only size and tail are kept: bounded memory */
+  pbr_extract_result_free(&x); /* only the size is kept: no book text, bounded memory */
 
   s->valid = 1;
   s->book_id = book.book_id;
@@ -218,11 +209,14 @@ int pbr_recap_session_load(PbrRecapSession *s, const char *cache_path)
        h.version == PBR_RECAP_CACHE_VERSION && h.size == (uint32_t)sizeof tmp &&
        fread(&tmp, sizeof tmp, 1, f) == 1 && fgetc(f) == EOF;
   fclose(f);
-  if (!ok || tmp.valid != 1 || tmp.report.ok != 1) return 0;
+  if (!ok || tmp.valid != 1 || tmp.report.ok != 1) {
+    /* Useless here; an older version's file may also hold book text. */
+    remove(cache_path);
+    return 0;
+  }
   /* Defensive termination of every string read from disk. */
   tmp.path[sizeof tmp.path - 1] = 0;
   tmp.position[sizeof tmp.position - 1] = 0;
-  tmp.report.tail[sizeof tmp.report.tail - 1] = 0;
   tmp.report.stage[sizeof tmp.report.stage - 1] = 0;
   tmp.report.error[sizeof tmp.report.error - 1] = 0;
   tmp.report.book.title[sizeof tmp.report.book.title - 1] = 0;
@@ -327,5 +321,4 @@ void pbr_recap_format(const PbrRecapReport *r, char *buf, size_t n)
     pbr_text_addf(&t, "Unchanged: reused (db %.0f ms)\n", r->db_ms);
   else
     pbr_text_addf(&t, "Time: db %.0f ms, epub %.0f ms\n", r->db_ms, r->epub_ms);
-  pbr_text_addf(&t, "\nEnd of the text read:\n%s\n", r->tail);
 }

@@ -31,6 +31,8 @@ First version, not released yet (it will be 1.0.0).
   books you finish or remove from the reader are deleted automatically; **Delete saved recaps** in the menu
   deletes them all.
 - Consent dialog before the first text is sent, remembered per server.
+- No book text is stored on the reader: the position check cache (`extract.cache`) and `recap.log` keep only
+  metadata.
 - Clear error messages for Wi-Fi, API key, quota, connection, unsupported or DRM-protected EPUBs and
   unverifiable positions.
 - Firmware status bar and app header (home or back, title, menu, refresh) on every screen.
