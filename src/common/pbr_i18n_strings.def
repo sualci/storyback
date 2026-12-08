@@ -64,9 +64,7 @@ X(BUSY_CREATING,
   "Creando tu resumen...\n\nPuede tardar hasta un minuto.")
 X(BUSY_TEST, "Testing the connection to %s...", "Probando la conexión con %s...")
 X(JOB_UPDATING, "Updating...", "Actualizando...")
-X(JOB_LEAVE_HINT,
-  "You can go back to the list meanwhile. You will be told when it is ready.",
-  "Mientras tanto puedes volver a la lista. Te avisaremos cuando esté listo.")
+X(JOB_BACKGROUND, "(Running in the background)", "(Ejecutándose en segundo plano)")
 X(JOB_READY_TITLE, "Recap ready", "Resumen listo")
 X(JOB_READY_BODY, "%s\n\nOpen the book in the list to read it.", "%s\n\nAbre el libro en la lista para leerlo.")
 X(JOB_BUSY_TITLE, "A recap is being created", "Se está creando un resumen")

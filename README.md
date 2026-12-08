@@ -65,7 +65,7 @@ The service is chosen with `provider`:
 # Gemini
 provider=gemini
 api_key=YOUR_KEY
-model=gemini-2.5-flash
+model=gemini-flash-latest
 
 # Your own AI (Ollama on a computer at home, no key)
 provider=openai
@@ -78,7 +78,7 @@ model=llama3.1:8b
 | `provider` | `gemini` | `gemini` or `openai` (OpenAI-compatible) |
 | `endpoint` | Gemini / OpenAI URL | Base URL of the service (`https://`, or `http://` for a local server) |
 | `api_key` | none | Access token. Optional for local servers |
-| `model` | `gemini-2.5-flash` | Model name. Required with `provider=openai` |
+| `model` | `gemini-flash-latest` | Model name. The default always points to Google's current Flash model; write a version (e.g. `gemini-3.5-flash`) to pin it. Required with `provider=openai` |
 | `language` | `auto` | App language: `en`, `es` or `auto` (the reader's language; English if unsupported) |
 | `max_chars` | `500000` | Bytes of read text sent at most (only the most recent part, about 80,000 words). Lower it for small local models |
 | `timeout` | `90` | Seconds per attempt |

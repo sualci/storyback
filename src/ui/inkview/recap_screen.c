@@ -676,7 +676,7 @@ static void draw_job_progress(recap_screen *s)
     DrawTextRect(x, y, w, h, status, flags);
     y += h + px(s, 40);
     SetFont(s->body_font, DGRAY);
-    DrawTextRect(x, y, w, s->primary_button.y + s->primary_button.h - y, pbr_tr(PBR_S_JOB_LEAVE_HINT), flags);
+    DrawTextRect(x, y, w, s->primary_button.y + s->primary_button.h - y, pbr_tr(PBR_S_JOB_BACKGROUND), flags);
 }
 
 static void draw_book(recap_screen *s)
@@ -882,11 +882,20 @@ void recap_screen_background(recap_screen *s)
 
 /* The firmware keeps the app running when the reader opens another one, and
  * brings it back as it was. Meanwhile books may have been read further, so
- * entering the app again starts over from a freshly loaded list. */
+ * entering the app again starts over from a freshly loaded list. Except while
+ * the recap of the book on screen is being created (back from the firmware's
+ * Wi-Fi window, for instance): its page stays, and the list is loaded again
+ * when going back to it. */
 void recap_screen_foreground(recap_screen *s)
 {
+    const PbrBookPosition *b = recap_selected_book(s);
     if (!s->in_background || s->busy) return; /* not back from elsewhere (first start) */
     s->in_background = 0;
+    if (s->view == VIEW_BOOK && b && recap_job_for(s, b->book_id)) {
+        s->list_stale = 1; /* not now: the open book points into the list */
+        recap_redraw(s, 1);
+        return;
+    }
     free_cover(s);
     s->view = VIEW_LIST;
     s->list_loaded = 0;
@@ -899,7 +908,9 @@ static void go_to_list(recap_screen *s)
 {
     free_cover(s);
     s->view = VIEW_LIST;
-    recap_redraw(s, 1);
+    if (s->list_stale) s->list_loaded = 0;
+    s->list_stale = 0;
+    recap_screen_show(s); /* loads the list first when it is not loaded */
 }
 
 /* Closing is so quick that a touched icon (home on the list) would never get

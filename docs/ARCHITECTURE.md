@@ -58,8 +58,11 @@ worker thread runs `pbr_recap_job_run()`: position check, text extraction and AI
 copy of the book and of the session, with no InkView call. Its current step is an atomic int. A hard timer
 (`SetHardTimer`, once a second) reads it on the main thread, repaints the book's page when the step changes, and
 at the end joins the thread and does the rest there: logs, cache, saving the recap, and the result. Meanwhile
-the app stays usable: the book's page shows the step below the book data (or "Updating..." over an earlier
-recap), the list shows "Creating recap..." on that book, and other books can be opened. One recap at a time.
+the app stays usable: the book's page shows the step below the book data, with "(Running in the background)"
+(or "Updating..." over an earlier recap), the list shows "Creating recap..." on that book, and other books can
+be opened. One recap at a time. Coming back to the front (`EVT_FOREGROUND`, also after the firmware's Wi-Fi
+window) normally reloads the list, but not on the page of the book whose recap is being created: that page
+stays, and the list is reloaded when going back to it (`list_stale`).
 If the result is for a screen that is not on view, a notice (`Message`, closes by itself) says so; it waits
 while one of the app's dialogs or menus is open (the `modal` flag, kept by `recap_dialog`/`recap_menu`, through which every `Dialog`/`OpenMenu` opens) or
 the app is behind another one. Leaving with the home button asks first, since closing the app ends the

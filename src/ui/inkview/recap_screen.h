@@ -110,6 +110,7 @@ typedef struct {
 
     /* LIST; reloaded from scratch when the app comes back to the front */
     int list_loaded;
+    int list_stale;            /* back to the front on a book's page: reload on going back to the list */
     int in_background;         /* the reader switched to another app */
     char list_error[200];
     PbrBookPosition books[RECAP_MAX_BOOKS];
