@@ -535,13 +535,13 @@ static void test_recent(void)
       "INSERT INTO books_settings VALUES(5,1,%Q,5010,1,9,0,5000,0);"
       "INSERT INTO books_impl VALUES(6,'Sin empezar','X');"
       "INSERT INTO files(id,book_id,folder_id,filename) VALUES(60,6,1,'book.epub');"
-      "INSERT INTO books_settings VALUES(6,1,%Q,8510,1,400,0,8500,0);" /* 1 page read: not listed */
+      "INSERT INTO books_settings VALUES(6,1,%Q,8510,4,400,0,8500,0);" /* 4 pages read: not listed */
       "INSERT INTO books_impl VALUES(7,'Recien abierto','X');"
       "INSERT INTO files(id,book_id,folder_id,filename) VALUES(70,7,1,'book.epub');"
       "INSERT INTO books_settings VALUES(7,1,%Q,8410,0,400,0,8400,0);" /* first page: not listed */
-      "INSERT INTO books_impl VALUES(8,'Dos paginas','X');"
+      "INSERT INTO books_impl VALUES(8,'Cinco paginas','X');"
       "INSERT INTO files(id,book_id,folder_id,filename) VALUES(80,8,1,'book.epub');"
-      "INSERT INTO books_settings VALUES(8,1,%Q,5510,2,400,0,5500,0);", /* 2 pages read (0 %): listed */
+      "INSERT INTO books_settings VALUES(8,1,%Q,5510,5,400,0,5500,0);", /* 5 pages read (1 %): listed */
       CFI_OK, CFI_OK, CFI_OK, CFI_OK, CFI_OK, CFI_OK, CFI_OK, CFI_OK);
   make_db(db, NULL, rows_sql);
   sqlite3_free(rows_sql);
@@ -549,7 +549,7 @@ static void test_recent(void)
 
   CHECK_POS(PBR_POS_OK, pbr_position_recent(db, g_dir, list, 8, &n));
   CHECK(n == 3);
-  CHECK(n >= 3 && list[2].book_id == 8 && pbr_position_percent(&list[2]) == 0);
+  CHECK(n >= 3 && list[2].book_id == 8 && pbr_position_percent(&list[2]) == 1); /* (5+1)*100/400 */
   CHECK(n >= 1 && list[0].book_id == 1 && strcmp(list[0].author, "Autora") == 0);
   CHECK(n >= 1 && strcmp(list[0].path, path_in("book.epub")) == 0 && list[0].opentime == 9000);
   CHECK(n >= 1 && pbr_position_percent(&list[0]) == 15); /* (5+1)*100/40 */

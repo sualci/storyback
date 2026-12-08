@@ -59,7 +59,7 @@ PbrPosStatus pbr_position_current(const char *db_path, const char *tmp_base,
  * unknown are kept), up to `max` entries. Pages are display-only figures,
  * used here just to leave out books that were barely opened.
  * Returns PBR_POS_OK (possibly with *count == 0) or a database error. */
-#define PBR_POSITION_MIN_PAGES 2
+#define PBR_POSITION_MIN_PAGES 5
 PbrPosStatus pbr_position_recent(const char *db_path, const char *tmp_base, PbrBookPosition *out,
                                  size_t max, size_t *count);
 

@@ -29,10 +29,12 @@ It discards:
 - finished books (`completed`),
 - positions that do not start with `pbr:/webkit?##epubcfi(` (PDF, comics, other formats),
 - books whose `.epub` does not exist on disk (resolved with `files` ⋈ `folders`),
-- books with fewer than 2 pages read (`PBR_POSITION_MIN_PAGES`, from `cpage`; pages and the % from `cpage/npage`
-  are **for display only** and never locate the text; books whose page count is unknown are kept).
+- books with fewer than 5 pages read (`PBR_POSITION_MIN_PAGES`, from `cpage`; pages and the % from `cpage/npage`
+  are **for display only** and never locate the text; books whose page count is unknown are kept). Fewer pages
+  are usually just the cover, title page and contents of a book that was only browsed.
 
-The result feeds the "Books in progress" screen: cover, title, author and progress bar. Covers are extracted by
+It stops at 30 books (`RECAP_MAX_BOOKS`); covers are only extracted for the rows on screen. The result feeds the
+"Books in progress" screen: cover, title, author and progress bar. Covers are extracted by
 the firmware itself with InkView's `GetBookCover()`, so there is no custom extractor.
 
 **The firmware database is never opened by SQLite directly.** Its bytes (and those of the `-wal`) are copied with

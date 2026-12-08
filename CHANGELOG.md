@@ -10,8 +10,9 @@ First version, not released yet (it will be 1.0.0).
 
 ### Added
 
-- **In progress** list of the EPUB books you have started and not finished (at least 2 pages read), with cover,
-  title, author, progress and saved-recap mark, from a read-only copy of the reader's library database. The list
+- **In progress** list of the EPUB books you have started and not finished (at least 5 pages read; up to the 30
+  most recently opened), with cover, title, author, progress and saved-recap mark, from a read-only copy of the
+  reader's library database. The list
   scrolls vertically: the top of the next book peeks out at the bottom of the screen, and square, see-through
   buttons in the bottom corners (up on the left, down on the right) appear when there are more books that way.
 - Book screen with the book data and, below it, the saved recap of the current position, the button to create
@@ -24,8 +25,8 @@ First version, not released yet (it will be 1.0.0).
   cannot be verified, nothing is sent. Recaps are written in the language of the book.
 - Bring your own AI: `config.txt` chooses the service (`provider=gemini` or `provider=openai` for
   OpenAI-compatible services and local AIs such as Ollama or LM Studio), `endpoint`, `model` and `api_key`
-  (optional for local servers). **Menu > AI settings** explains where to edit it; **Test connection** is in the
-  main menu.
+  (optional for local servers). **Menu > AI settings** explains where to edit it; **Test AI connection** is in
+  the main menu.
 - Saved recaps per book, shown offline. After you read further the last recap is still shown, with the page it
   reaches and an **Update recap** button (never when you went back before it, to avoid spoilers). Recaps of
   books you finish or remove from the reader are deleted automatically; **Delete saved recaps** in the menu
@@ -49,4 +50,5 @@ First version, not released yet (it will be 1.0.0).
 - The interface scales to the screen of each model (fonts, margins, rows and buttons keep their proportions),
   so it also fits 6" 758×1024 readers such as the Verse. Tested only on the Verse Pro Color.
 - EPUB support for UTF-8, UTF-16 and Latin-1/Windows-1252 documents.
-- English user interface; README, privacy notes and MIT license.
+- User interface in English and Spanish: it follows the reader's language (English if unsupported), or
+  `language=en` / `language=es` in `config.txt`. README, privacy notes and MIT license.

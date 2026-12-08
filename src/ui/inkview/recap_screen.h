@@ -51,7 +51,7 @@
 #define RECAP_ICON_FOCUSED_REL "applications/icons/storyback_f.bmp"
 #define RECAP_LAUNCHER_LOG RECAP_DATA_DIR "/launcher.log"
 
-#define RECAP_MAX_BOOKS 12
+#define RECAP_MAX_BOOKS 30
 #define RECAP_MAX_BLOCKS 96
 #define RECAP_MAX_PAGES 40
 
