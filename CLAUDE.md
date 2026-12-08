@@ -8,7 +8,7 @@ Build and tests run on Linux or WSL2 (on Windows, run the commands inside WSL), 
 
 ```bash
 bash tools/build.sh                 # ARM build -> build/StoryBack.app (checks ELF32 ARM softfp, libinkview/libsqlite3/libcurl)
-bash tools/test-epub.sh             # PC tests via ctest (GCC, ASan/UBSan) in build/tests-epub
+bash tools/test-epub.sh             # PC tests via ctest (GCC, -Werror) in build/tests-epub
 bash tools/package-device-test.sh   # build + test + stage the files to copy in build/device-test/
 python3 tools/make_icon.py          # regenerate the launcher icon
 bash tools/check-abi.sh <sysroot>   # can the built app load with another SDK's libs (e.g. SDK-B288)?
@@ -19,7 +19,7 @@ bash tools/check-abi.sh <sysroot>   # can the built app load with another SDK's 
 - `recap` needs SQLite headers and is skipped without them: install `libsqlite3-dev`, or copy only `sqlite3.h` from the SDK sysroot to a separate folder and pass `-DSQLite3_INCLUDE_DIR=<that folder> -DSQLite3_LIBRARY=/usr/lib/x86_64-linux-gnu/libsqlite3.so.0` to the `tests/epub` CMake configure. Never point it at the SDK's whole `usr/include` (its ARM libc headers break the PC build). See `docs/BUILD.md`, "PC (host) tests".
 - A warning from `third_party/miniz/miniz.c` about large-file I/O is expected; any other warning is new.
 - Root `CMakeLists.txt` refuses non-cross builds; PC tests use `tests/epub/CMakeLists.txt`. Shared libs (`pbr_epub`, `pbr_ai`, `pbr_recap_core`) live once in `cmake/pbr_libs.cmake`.
-- SDK setup quirks (`/BUILD/SDK-B300-6.8` symlink, `libtinfo.so.5`, use `7zz` not p7zip): `docs/BUILD.md` §3 and §8.
+- SDK setup quirks (`/BUILD/SDK-B300-6.8` symlink, `libtinfo.so.5`, use `7zz` not p7zip): `docs/BUILD.md` §3.
 
 ## Architecture
 
@@ -58,4 +58,4 @@ tools/config.example.txt   embedded into the app at build time (generated config
 
 ## Known doc issues
 
-- Always refer to the app as `StoryBack.app` (output: `build/StoryBack.app`), never `PocketBookRecap.app`. `docs/BUILD.md` is partly historical (Phase 1.x).
+- Always refer to the app as `StoryBack.app` (output: `build/StoryBack.app`), never `PocketBookRecap.app` (the old name, still mentioned only by `tools/package-device-test.sh` to remove it from the reader).
