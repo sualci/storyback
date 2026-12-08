@@ -20,12 +20,17 @@
 #define PBR_AI_KEY_MAX 256
 #define PBR_AI_MODEL_MAX 96
 
-/* Default model. Configurable because model names change over time; a 404
- * from the API is reported as "model not available". */
-#define PBR_AI_DEFAULT_MODEL "gemini-2.5-flash"
+/* Default model: Google's alias for the current Gemini Flash, so an installed
+ * app keeps working when a model version is retired (the app does not update
+ * itself). Configurable to pin a version; a 404 from the API is reported as
+ * "model not available". */
+#define PBR_AI_DEFAULT_MODEL "gemini-flash-latest"
 /* Bytes of read text sent by default (the most recent part): about 80,000
- * words / 125k tokens. Well inside Gemini's context window and below the
- * free tier's 250k input tokens per minute. */
+ * words / 115-125k tokens (measured: ~4.4 bytes per token in English, ~4.0 in
+ * Spanish). Well inside the 1,048,576-token input limit of the Gemini Flash
+ * models. Free-tier rate limits are per project and Google no longer publishes
+ * them (AI Studio > Rate limit shows them); a 429 is reported as quota and not
+ * retried. */
 #define PBR_AI_DEFAULT_MAX_CHARS 500000u
 #define PBR_AI_MIN_MAX_CHARS 2000u
 #define PBR_AI_MAX_MAX_CHARS 2000000u

@@ -14,7 +14,9 @@
 # Free key at https://aistudio.google.com/apikey
 provider=gemini
 api_key=
-model=gemini-2.5-flash
+# gemini-flash-latest always points to the current Flash model; write a
+# version (for example gemini-3.5-flash) to pin it.
+model=gemini-flash-latest
 
 # ------------------------------------------------- example: OpenAI-compatible hosted
 #provider=openai

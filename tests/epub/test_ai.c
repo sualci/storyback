@@ -275,7 +275,7 @@ static void test_request(void)
         pbr_json_at(pbr_json_get(pbr_json_at(pbr_json_get(v, "contents"), 0), "parts"), 0), "text"));
     CHECK(sys && strstr(sys, "ONLY") && strstr(sys, "Do not anticipate"));
     CHECK(sys && strstr(sys, "same language as the book text")); /* recap in the book's language */
-    CHECK(sys && strstr(sys, "book's own tone") && strstr(sys, "never allows inventing"));
+    CHECK(sys && strstr(sys, "book's own tone") && strstr(sys, "Never invent"));
     CHECK(user && strstr(user, "Ana dijo \"hola\"."));
     CHECK(user && strstr(user, "only the final part"));
     CHECK(user && strstr(user, "Fin\xEF\xBF\xBD.")); /* invalid byte replaced */
