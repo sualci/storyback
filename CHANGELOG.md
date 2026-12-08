@@ -16,13 +16,20 @@ First version, not released yet (it will be 1.0.0).
   buttons in the bottom corners (up on the left, down on the right) appear when there are more books that way.
 - Book screen with the book data and, below it, the saved recap of the current position, the button to create
   it, or the last error with a retry button.
+- Recaps are created in the background: the book's page keeps showing the book and, below it, what is being
+  done; the list shows "Creating recap..." on that book, and you can go back to it or open other books
+  meanwhile (one recap at a time). A notice tells you when the recap is ready, or why it failed, if you are on
+  another screen. Leaving the app while a recap is being created asks first.
 - Spoiler-free recaps: only the text before the verified reading position (EPUB CFI) is sent; if the position
   cannot be verified, nothing is sent. Recaps are written in the language of the book.
 - Bring your own AI: `config.txt` chooses the service (`provider=gemini` or `provider=openai` for
   OpenAI-compatible services and local AIs such as Ollama or LM Studio), `endpoint`, `model` and `api_key`
   (optional for local servers). **Menu > AI settings** explains where to edit it; **Test connection** is in the
   main menu.
-- Saved recaps per book, shown offline until you read further; **Delete saved recaps** in the menu.
+- Saved recaps per book, shown offline. After you read further the last recap is still shown, with the page it
+  reaches and an **Update recap** button (never when you went back before it, to avoid spoilers). Recaps of
+  books you finish or remove from the reader are deleted automatically; **Delete saved recaps** in the menu
+  deletes them all.
 - Consent dialog before the first text is sent, remembered per server.
 - Clear error messages for Wi-Fi, API key, quota, connection, unsupported or DRM-protected EPUBs and
   unverifiable positions.

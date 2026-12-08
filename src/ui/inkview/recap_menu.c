@@ -11,72 +11,55 @@
 
 enum { MENU_AI = 1, MENU_TEST, MENU_DELETE, MENU_ABOUT };
 
-/* Menu and dialog callbacks carry no context; there is one screen. */
-static recap_screen *g_s;
-
-static void redraw_now(int button)
-{
-    (void)button;
-    if (g_s) recap_redraw(g_s, 1);
-}
-
 /* Short confirmation that closes by itself. */
-static void notify(const char *title, const char *text)
+static void notify(recap_screen *s, const char *title, const char *text)
 {
-    recap_redraw(g_s, 1);
+    recap_redraw(s, 1);
     Message(ICON_INFORMATION, title, text, 3000);
 }
 
-static void warn(const char *title, const char *text)
+static void warn(recap_screen *s, const char *title, const char *text)
 {
-    recap_redraw(g_s, 1);
-    Dialog(ICON_WARNING, title, text, "OK", NULL, redraw_now);
+    recap_redraw(s, 1);
+    recap_dialog(s, ICON_WARNING, title, text, "OK", NULL, NULL);
 }
 
-/* Opens a menu right-aligned under the header's menu button. */
-static void open_menu_at_button(imenu *menu, iv_menuhandler handler)
-{
-    irect r = GetMenuRect(menu);
-    int x = g_s->screen_w - r.w - 8;
-    OpenMenu(menu, 0, x < 0 ? 0 : x, g_s->header.y + g_s->header.h, handler);
-}
-
-static void delete_confirmed(int button)
+static void delete_confirmed(recap_screen *s, int button)
 {
     static char msg[160];
     int n;
     if (button != 1) {
-        redraw_now(button);
+        recap_redraw(s, 1);
         return;
     }
     n = pbr_recap_store_clear(RECAP_STORE_DIR);
-    recap_refresh_saved_flags(g_s);
+    recap_refresh_saved_flags(s);
     if (n < 0) {
-        warn(pbr_tr(PBR_S_SAVED_RECAPS), pbr_tr(PBR_S_DELETE_FAILED));
+        warn(s, pbr_tr(PBR_S_SAVED_RECAPS), pbr_tr(PBR_S_DELETE_FAILED));
         return;
     }
     snprintf(msg, sizeof msg, pbr_tr(n == 1 ? PBR_S_DELETED_ONE : PBR_S_DELETED_MANY), n);
-    notify(pbr_tr(PBR_S_SAVED_RECAPS), msg);
+    notify(s, pbr_tr(PBR_S_SAVED_RECAPS), msg);
 }
 
-static void main_selected(int index)
+static void main_selected(recap_screen *s, int index)
 {
     static char about[500], about_title[80]; /* Dialog() keeps the pointers */
-    recap_unpress(g_s); /* the menu icon stayed inverted while the menu was open */
+    recap_unpress(s); /* the menu icon stayed inverted while the menu was open */
     switch (index) {
-        case MENU_AI: recap_show_ai_help(g_s); return;
-        case MENU_TEST: recap_test_connection(g_s); return;
+        case MENU_AI: recap_show_ai_help(s); return;
+        case MENU_TEST: recap_test_connection(s); return;
         case MENU_DELETE:
-            Dialog(ICON_QUESTION, pbr_tr(PBR_S_MENU_DELETE), pbr_tr(PBR_S_DELETE_BODY), pbr_tr(PBR_S_BTN_DELETE),
-                   pbr_tr(PBR_S_BTN_CANCEL), delete_confirmed);
+            recap_dialog(s, ICON_QUESTION, pbr_tr(PBR_S_MENU_DELETE), pbr_tr(PBR_S_DELETE_BODY),
+                         pbr_tr(PBR_S_BTN_DELETE), pbr_tr(PBR_S_BTN_CANCEL), delete_confirmed);
             return;
         case MENU_ABOUT:
             snprintf(about, sizeof about, pbr_tr(PBR_S_ABOUT_BODY), STORYBACK_NAME, STORYBACK_VERSION,
                      STORYBACK_AUTHOR, STORYBACK_URL);
             snprintf(about_title, sizeof about_title, pbr_tr(PBR_S_MENU_ABOUT), STORYBACK_NAME);
-            Dialog(ICON_INFORMATION, about_title, about, "OK", NULL, redraw_now);
+            recap_dialog(s, ICON_INFORMATION, about_title, about, "OK", NULL, NULL);
             return;
-        default: recap_redraw(g_s, 1); return;
+        default: recap_redraw(s, 1); return;
     }
 }
 
@@ -92,11 +75,15 @@ void recap_open_menu(recap_screen *s)
         {ITEM_ACTIVE, MENU_ABOUT, about_label, NULL},
         {0, 0, NULL, NULL},
     };
+    irect r;
+    int x;
     /* Labels are filled in on every open, in the current language. */
     snprintf(about_label, sizeof about_label, pbr_tr(PBR_S_MENU_ABOUT), STORYBACK_NAME);
     menu[1].text = (char *)pbr_tr(PBR_S_MENU_AI);
     menu[2].text = (char *)pbr_tr(PBR_S_MENU_TEST);
     menu[3].text = (char *)pbr_tr(PBR_S_MENU_DELETE);
-    g_s = s;
-    open_menu_at_button(menu, main_selected);
+    /* Right-aligned under the header's menu button. */
+    r = GetMenuRect(menu);
+    x = s->screen_w - r.w - 8;
+    recap_menu(s, menu, x < 0 ? 0 : x, s->header.y + s->header.h, main_selected);
 }

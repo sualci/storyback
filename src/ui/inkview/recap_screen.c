@@ -67,7 +67,7 @@ const PbrBookPosition *recap_selected_book(const recap_screen *s)
     return s->selected >= 0 && s->selected < s->book_count ? &s->books[s->selected] : NULL;
 }
 
-static const char *book_title(const PbrBookPosition *b)
+const char *recap_book_title(const PbrBookPosition *b)
 {
     const char *slash;
     if (b->title[0]) return b->title;
@@ -163,6 +163,17 @@ static void draw_progress(int x, int y, int w, int h, int percent)
 {
     DrawRect(x, y, w, h, BLACK);
     if (percent > 0) FillArea(x + 2, y + 2, (w - 4) * percent / 100, h - 4, DGRAY);
+}
+
+/* A book title in the current font, as many lines as fit in `max_h`. Returns
+ * the height it took, so the author can go right below its last line. */
+static int draw_title(int x, int y, int w, int max_h, const char *title)
+{
+    const int flags = ALIGN_LEFT | VALIGN_TOP | DOTS;
+    int h = TextRectHeight(w, title, flags);
+    if (h > max_h) h = max_h;
+    DrawTextRect(x, y, w, h, title, flags);
+    return h;
 }
 
 /* Returns the y just below the drawn cover (or placeholder). */
@@ -339,25 +350,37 @@ void recap_refresh_saved_flags(recap_screen *s)
     int i;
     for (i = 0; i < s->book_count; i++)
         s->saved[i] = pbr_recap_store_load(RECAP_STORE_DIR, &s->books[i], NULL, 0, NULL);
-    if (s->view == VIEW_BOOK && s->state == RECAP_READY && s->selected >= 0 && !s->saved[s->selected])
+    /* The shown recap (current or earlier) was deleted: back to "no recap". */
+    if (s->view == VIEW_BOOK && s->state == RECAP_READY && recap_selected_book(s) &&
+        !pbr_recap_store_load_latest(RECAP_STORE_DIR, recap_selected_book(s), NULL, 0, NULL))
         s->state = RECAP_NONE;
 }
 
+/* Saved recaps looked at on each list load, to drop those of books that were
+ * finished or removed from the reader. */
+#define RECAP_PRUNE_MAX 256
+
 static void load_list(recap_screen *s)
 {
-    size_t count = 0;
+    long ids[RECAP_PRUNE_MAX];
+    PbrBookState states[RECAP_PRUNE_MAX];
+    size_t count = 0, nids;
     PbrPosStatus ps;
 
     recap_busy(s, pbr_tr(PBR_S_BUSY_LOOKING));
     free_thumbs(s);
     memset(s->books, 0, sizeof s->books);
-    ps = pbr_position_recent(RECAP_FIRMWARE_DB, RECAP_TMP_DIR, s->books, RECAP_MAX_BOOKS, &count);
+    nids = pbr_recap_store_ids(RECAP_STORE_DIR, ids, RECAP_PRUNE_MAX);
+    ps = pbr_position_recent_states(RECAP_FIRMWARE_DB, RECAP_TMP_DIR, s->books, RECAP_MAX_BOOKS, &count, ids,
+                                    states, nids);
     s->book_count = (int)count;
     s->list_first = 0;
     s->list_error[0] = 0;
     if (ps != PBR_POS_OK)
         snprintf(s->list_error, sizeof s->list_error,
                  pbr_tr(PBR_S_LIBRARY_ERROR), pbr_position_status_string(ps));
+    else
+        pbr_recap_store_prune(RECAP_STORE_DIR, ids, states, nids);
     recap_refresh_saved_flags(s);
     if (s->book_count) {
         recap_busy(s, pbr_tr(PBR_S_BUSY_COVERS));
@@ -377,16 +400,16 @@ static void draw_float_button(const recap_screen *s, const recap_rect *r, const 
     const int line = px(s, 3) > 2 ? px(s, 3) : 2;
     int x, y, ox, oy;
 
-    if (!icon || icon->depth != 8) return;
+    if (!icon) return; /* 8-bit, see rotated_icon() */
     ox = r->x + (r->w - icon->width) / 2;
     oy = r->y + (r->h - icon->height) / 2;
-    for (y = 0; y < r->h; y++)
-        for (x = 0; x < r->w; x++) {
-            if (x < line || y < line || x >= r->w - line || y >= r->h - line)
-                DrawPixel(r->x + x, r->y + y, DGRAY);
-            else if ((x | y) & 1)
-                DrawPixel(r->x + x, r->y + y, WHITE);
-        }
+    FillArea(r->x, r->y, r->w, line, DGRAY);
+    FillArea(r->x, r->y + r->h - line, r->w, line, DGRAY);
+    FillArea(r->x, r->y + line, line, r->h - 2 * line, DGRAY);
+    FillArea(r->x + r->w - line, r->y + line, line, r->h - 2 * line, DGRAY);
+    for (y = line; y < r->h - line; y++)
+        for (x = line; x < r->w - line; x++)
+            if ((x | y) & 1) DrawPixel(r->x + x, r->y + y, WHITE);
     for (y = 0; y < icon->height; y++)
         for (x = 0; x < icon->width; x++) {
             const int v = icon->data[y * icon->scanline + x], X = ox + x, Y = oy + y;
@@ -434,16 +457,14 @@ static void draw_list(recap_screen *s)
         const PbrBookPosition *b = &s->books[i];
         const int pct = pbr_position_percent(b);
         recap_rect chev = make_rect(s->screen_w - m - chev_w, y, chev_w, s->row_h - 2);
-        int ty = y + pad + spare, th, cover_bottom;
+        const int creating = recap_job_for(s, b->book_id);
+        int ty = y + pad + spare, cover_bottom;
 
         draw_icon(s->icon_next, &chev); /* ">" : tap the row to open the book */
         cover_bottom = draw_cover(s, s->thumbs[i], m, y + (s->row_h - px(s, THUMB_H)) / 2, thumb_w,
-                                  px(s, THUMB_H), s->small_font, book_title(b));
+                                  px(s, THUMB_H), s->small_font, recap_book_title(b));
         SetFont(s->title_font, BLACK);
-        th = TextRectHeight(tw, book_title(b), flags);
-        if (th > title_max) th = title_max;
-        DrawTextRect(tx, ty, tw, th, book_title(b), flags);
-        ty += th;
+        ty += draw_title(tx, ty, tw, title_max, recap_book_title(b));
         SetFont(s->small_font, DGRAY);
         DrawTextRect(tx, ty, tw, author_h, book_author(b), flags);
         ty += author_h + gap;
@@ -454,7 +475,9 @@ static void draw_list(recap_screen *s)
             DrawTextRect(tx + bar_w + px(s, 16), ty, px(s, 120), bar_h, line, ALIGN_LEFT | VALIGN_MIDDLE);
             ty += bar_h + saved_gap;
         }
-        if (s->saved[i]) {
+        /* A recap being created for this book, or one saved for its position. */
+        if (creating || s->saved[i]) {
+            const char *label = pbr_tr(creating ? PBR_S_LIST_CREATING : PBR_S_RECAP_SAVED);
             const ifont *f = s->body_font;
             /* Distance from the top of the line to the baseline; without
              * usable metrics, the bottom of the line meets the cover's edge. */
@@ -465,7 +488,7 @@ static void draw_list(recap_screen *s)
             int sy = cover_bottom - base;
             if (sy < ty) sy = ty; /* never closer to the bar than saved_gap */
             SetFont(s->body_font, BLACK);
-            DrawTextRect(tx, sy, tw, line_h, pbr_tr(PBR_S_RECAP_SAVED), ALIGN_LEFT | VALIGN_TOP | DOTS);
+            DrawTextRect(tx, sy, tw, line_h, label, ALIGN_LEFT | VALIGN_TOP | DOTS);
         }
         FillArea(m, y + s->row_h - 2, s->screen_w - 2 * m, 1, LGRAY);
     }
@@ -517,14 +540,17 @@ static void draw_strip(recap_screen *s, const PbrBookPosition *b)
     int tx = cx + cover_w + px(s, 24), tw = r->x + r->w - sp - tx, y = cy, pct = pbr_position_percent(b);
     char line[160], date[32];
 
+    /* Progress, page and last read keep their place whatever the title's length. */
+    const int rest_y = y + px(s, 134);
+
     DrawRect(r->x, r->y, r->w, r->h, DGRAY);
-    draw_cover(s, s->cover, cx, cy, cover_w, ch, s->small_font, book_title(b));
+    draw_cover(s, s->cover, cx, cy, cover_w, ch, s->small_font, recap_book_title(b));
     SetFont(s->heading_font, BLACK);
-    DrawTextRect(tx, y, tw, px(s, 84), book_title(b), ALIGN_LEFT | VALIGN_TOP | DOTS);
-    y += px(s, 88);
+    /* Up to two lines; the author goes right below the last one, as in the list. */
+    y += draw_title(tx, y, tw, px(s, 84), recap_book_title(b));
     SetFont(s->small_font, DGRAY);
     DrawTextRect(tx, y, tw, px(s, 34), book_author(b), ALIGN_LEFT | VALIGN_TOP | DOTS);
-    y += px(s, 46);
+    y = rest_y;
     if (pct >= 0) {
         int bar_w = tw - px(s, 120) > px(s, 360) ? px(s, 360) : tw - px(s, 120);
         draw_progress(tx, y + px(s, 6), bar_w, px(s, 18), pct);
@@ -545,35 +571,72 @@ static void draw_strip(recap_screen *s, const PbrBookPosition *b)
     }
 }
 
+/* Width for `label` (in the current font) plus `pad`, at most half the row. */
+static int title_row_side_w(const recap_screen *s, const char *label, int pad)
+{
+    const int w = StringWidth(label) + pad;
+    return w < s->recap_title_row.w / 2 ? w : s->recap_title_row.w / 2;
+}
+
 static void draw_recap_ready(recap_screen *s, const PbrBookPosition *b)
 {
     const recap_rect *t = &s->recap_title_row;
-    const int date_w = px(s, 240);
+    const PbrRecapStoreInfo *info = &s->saved_info;
+    /* The page the recap reaches: the current one, or the one it was made at. */
+    const long cpage = info->current ? b->cpage : info->cpage, npage = info->current ? b->npage : info->npage;
+    int right_w = px(s, 240); /* the date, "Updating..." or the "Update recap" button */
     char line[96], date[32];
     recap_page nxt;
 
-    if (b->npage > 0) snprintf(line, sizeof line, pbr_tr(PBR_S_RECAP_UP_TO_PAGE), b->cpage + 1);
-    else snprintf(line, sizeof line, "%s", pbr_tr(PBR_S_RECAP_UP_TO_POS));
-    SetFont(s->heading_font, BLACK);
-    DrawTextRect(t->x, t->y, t->w - date_w, t->h, line, ALIGN_LEFT | VALIGN_MIDDLE | DOTS);
-    date_string(s->saved_created, date, sizeof date);
-    if (date[0]) {
-        SetFont(s->small_font, DGRAY);
-        DrawTextRect(t->x + t->w - date_w, t->y, date_w, t->h, date, ALIGN_RIGHT | VALIGN_MIDDLE);
+    if (cpage >= 0 && npage > 0)
+        snprintf(line, sizeof line, pbr_tr(PBR_S_RECAP_UP_TO_PAGE), cpage + 1);
+    else
+        snprintf(line, sizeof line, "%s", pbr_tr(info->current ? PBR_S_RECAP_UP_TO_POS : PBR_S_RECAP_EARLIER));
+    s->update_button = make_rect(0, 0, 0, 0);
+    if (info->current) {
+        date_string(info->created, date, sizeof date);
+        if (date[0]) {
+            SetFont(s->small_font, DGRAY);
+            DrawTextRect(t->x + t->w - right_w, t->y, right_w, t->h, date, ALIGN_RIGHT | VALIGN_MIDDLE);
+        }
+    } else if (recap_job_for(s, b->book_id)) {
+        /* The new one is on its way: the earlier recap stays readable meanwhile. */
+        SetFont(s->body_font, DGRAY);
+        right_w = title_row_side_w(s, pbr_tr(PBR_S_JOB_UPDATING), px(s, 8));
+        DrawTextRect(t->x + t->w - right_w, t->y, right_w, t->h, pbr_tr(PBR_S_JOB_UPDATING),
+                     ALIGN_RIGHT | VALIGN_MIDDLE | DOTS);
+    } else {
+        /* Read further since this recap: offer a new one for the current position. */
+        SetFont(s->button_font, BLACK);
+        right_w = title_row_side_w(s, pbr_tr(PBR_S_BTN_UPDATE_RECAP), px(s, 48));
+        s->update_button = make_rect(t->x + t->w - right_w, t->y, right_w, t->h);
+        draw_button(s, &s->update_button, s->button_font, pbr_tr(PBR_S_BTN_UPDATE_RECAP), 0);
     }
+    SetFont(s->heading_font, BLACK);
+    DrawTextRect(t->x, t->y, t->w - right_w - px(s, 16), t->h, line, ALIGN_LEFT | VALIGN_MIDDLE | DOTS);
     FillArea(t->x, t->y + t->h + px(s, 4), t->w, 1, DGRAY);
     recap_layout_page(s, s->pages[s->page], &nxt);
     snprintf(line, sizeof line, pbr_tr(PBR_S_PAGE_OF), s->page + 1, s->page_count);
     draw_pager(s, s->page, s->page_count, line);
 }
 
+/* Where the text below the strip starts when there is no recap to show:
+ * the explanation above "Create recap", or what the job is doing. */
+static void prompt_origin(const recap_screen *s, int *x, int *y, int *w)
+{
+    *x = px(s, MARGIN + 40);
+    *w = s->screen_w - 2 * *x;
+    *y = s->strip.y + s->strip.h + px(s, 56);
+}
+
 /* No recap yet, or the last attempt failed: a short explanation and the
  * button that starts (or retries) the recap. */
 static void draw_recap_prompt(recap_screen *s)
 {
-    int x = px(s, MARGIN + 40), w = s->screen_w - 2 * x, y = s->strip.y + s->strip.h + px(s, 56);
     const int flags = ALIGN_CENTER | VALIGN_TOP;
-    int h;
+    int x, y, w, h;
+
+    prompt_origin(s, &x, &y, &w);
 
     if (s->state == RECAP_ERROR) {
         SetFont(s->heading_font, BLACK);
@@ -599,16 +662,43 @@ static void draw_recap_prompt(recap_screen *s)
     draw_button(s, &s->primary_button, s->button_font, pbr_tr(PBR_S_BTN_CREATE_RECAP), 1);
 }
 
+/* The recap of this book is being created: what is being done, where the
+ * "Create recap" text and button would be. The app stays usable meanwhile. */
+static void draw_job_progress(recap_screen *s)
+{
+    const int flags = ALIGN_CENTER | VALIGN_TOP;
+    const char *status = recap_job_status(s);
+    int x, y, w, h;
+
+    prompt_origin(s, &x, &y, &w);
+    SetFont(s->heading_font, BLACK);
+    h = TextRectHeight(w, status, flags);
+    DrawTextRect(x, y, w, h, status, flags);
+    y += h + px(s, 40);
+    SetFont(s->body_font, DGRAY);
+    DrawTextRect(x, y, w, s->primary_button.y + s->primary_button.h - y, pbr_tr(PBR_S_JOB_LEAVE_HINT), flags);
+}
+
 static void draw_book(recap_screen *s)
 {
     const PbrBookPosition *b = recap_selected_book(s);
     if (!b) return;
     draw_strip(s, b);
     if (s->state == RECAP_READY) draw_recap_ready(s, b);
+    else if (recap_job_for(s, b->book_id)) draw_job_progress(s);
     else draw_recap_prompt(s);
 }
 
 /* ---------- main draw ---------- */
+
+/* A notice left by recap_notice(), once nothing of ours covers the screen.
+ * Message() closes by itself. */
+static void show_pending_notice(recap_screen *s)
+{
+    if (!s->notice_pending || !recap_screen_is_ours(s)) return;
+    s->notice_pending = 0;
+    Message(s->notice_icon, s->notice_title, s->notice_text, 5000);
+}
 
 void recap_redraw(recap_screen *s, int full)
 {
@@ -623,6 +713,63 @@ void recap_redraw(recap_screen *s, int full)
         FullUpdate();
     else
         SoftUpdate();
+    show_pending_notice(s);
+}
+
+int recap_screen_is_ours(const recap_screen *s)
+{
+    return !s->modal && !s->busy && !s->in_background;
+}
+
+/* Dialog() and OpenMenu() callbacks carry no context; the app has one screen,
+ * and one dialog or menu is open at a time. */
+static recap_screen *g_modal_screen;
+static recap_dialog_fn g_dialog_handler;
+static recap_menu_fn g_menu_handler;
+
+static void dialog_closed(int button)
+{
+    recap_screen *s = g_modal_screen;
+    const recap_dialog_fn handler = g_dialog_handler; /* it may open another dialog */
+    if (!s) return;
+    s->modal = 0;
+    if (handler) handler(s, button);
+    else recap_redraw(s, 1);
+}
+
+void recap_dialog(recap_screen *s, int icon, const char *title, const char *text, const char *button1,
+                  const char *button2, recap_dialog_fn handler)
+{
+    g_modal_screen = s;
+    g_dialog_handler = handler;
+    s->modal = 1;
+    Dialog(icon, title, text, button1, button2, dialog_closed);
+}
+
+static void menu_closed(int index)
+{
+    recap_screen *s = g_modal_screen;
+    if (!s) return;
+    s->modal = 0;
+    g_menu_handler(s, index);
+}
+
+void recap_menu(recap_screen *s, imenu *menu, int x, int y, recap_menu_fn handler)
+{
+    g_modal_screen = s;
+    g_menu_handler = handler;
+    s->modal = 1;
+    OpenMenu(menu, 0, x, y, menu_closed);
+}
+
+void recap_notice(recap_screen *s, int icon, const char *title, const char *text)
+{
+    s->notice_icon = icon;
+    snprintf(s->notice_title, sizeof s->notice_title, "%s", title);
+    snprintf(s->notice_text, sizeof s->notice_text, "%s", text);
+    s->notice_pending = 1;
+    /* Otherwise the next repaint of ours (after the dialog, back in front) shows it. */
+    if (recap_screen_is_ours(s)) recap_redraw(s, 0);
 }
 
 void recap_finish(recap_screen *s)
@@ -755,13 +902,31 @@ static void go_to_list(recap_screen *s)
 /* Closing is so quick that a touched icon (home on the list) would never get
  * to show it was pressed: wait until its inverted disc is on screen. It is
  * not put back, the app is leaving. */
-static void close_app(recap_screen *s)
+static void leave_now(recap_screen *s)
 {
     if (s->pressed.w > 0) {
         WaitForUpdateComplete();
         s->pressed.w = 0;
     }
     CloseApp();
+}
+
+static void exit_confirmed(recap_screen *s, int button)
+{
+    if (button == 1) leave_now(s);
+    else recap_redraw(s, 1);
+}
+
+/* Closing ends the process, and a recap still being created with it: ask first. */
+static void close_app(recap_screen *s)
+{
+    if (s->job_active) {
+        recap_unpress(s);
+        recap_dialog(s, ICON_QUESTION, pbr_tr(PBR_S_JOB_BUSY_TITLE), pbr_tr(PBR_S_JOB_EXIT_BODY),
+                     pbr_tr(PBR_S_BTN_LEAVE), pbr_tr(PBR_S_BTN_CANCEL), exit_confirmed);
+        return;
+    }
+    leave_now(s);
 }
 
 static void go_back(recap_screen *s)
@@ -818,8 +983,9 @@ static void invert_disc(const recap_rect *r)
     }
 }
 
-/* The icon button under (x, y) that is drawn on screen now; NULL if none. */
-static const ibitmap *icon_button_at(recap_screen *s, int x, int y, recap_rect *area)
+/* The icon button under (x, y) that is drawn on screen now; NULL if none.
+ * *square tells a square list button (inverted whole) from an icon (a disc). */
+static const ibitmap *icon_button_at(recap_screen *s, int x, int y, recap_rect *area, int *square)
 {
     const recap_rect *buttons[] = {&s->back_button, &s->home_button, &s->refresh_button, &s->menu_button,
                                    &s->footer_prev, &s->footer_next, &s->list_up, &s->list_down};
@@ -838,22 +1004,16 @@ static const ibitmap *icon_button_at(recap_screen *s, int x, int y, recap_rect *
         if (buttons[i] == &s->list_up && !(list && list_can_scroll(s, 0))) continue;
         if (buttons[i] == &s->list_down && !(list && list_can_scroll(s, 1))) continue;
         /* The square list buttons light up whole; the others, around their icon. */
-        *area = buttons[i] == &s->list_up || buttons[i] == &s->list_down ? *buttons[i]
-                                                                          : icon_area(icons[i], buttons[i]);
+        *square = buttons[i] == &s->list_up || buttons[i] == &s->list_down;
+        *area = *square ? *buttons[i] : icon_area(icons[i], buttons[i]);
         return icons[i];
     }
     return NULL;
 }
 
-static int same_rect(const recap_rect *a, const recap_rect *b)
+static void invert_pressed(const recap_rect *r, int square)
 {
-    return a->x == b->x && a->y == b->y && a->w == b->w && a->h == b->h;
-}
-
-/* A pressed list button is inverted whole (it is square); an icon, as a disc. */
-static void invert_pressed(const recap_screen *s, const recap_rect *r)
-{
-    if (same_rect(r, &s->list_up) || same_rect(r, &s->list_down)) InvertArea(r->x, r->y, r->w, r->h);
+    if (square) InvertArea(r->x, r->y, r->w, r->h);
     else invert_disc(r);
 }
 
@@ -862,18 +1022,20 @@ void recap_unpress(recap_screen *s)
     const recap_rect r = s->pressed;
     if (r.w <= 0) return;
     s->pressed.w = 0;
-    invert_pressed(s, &r);
+    invert_pressed(&r, s->pressed_square);
     PartialUpdate(r.x, r.y, r.w, r.h);
 }
 
 int recap_screen_pointer_down(recap_screen *s, int x, int y)
 {
     recap_rect r;
+    int square;
     if (s->busy) return 1;
     recap_unpress(s); /* a release we never got */
-    if (!icon_button_at(s, x, y, &r)) return 0;
+    if (!icon_button_at(s, x, y, &r, &square)) return 0;
     s->pressed = r;
-    invert_pressed(s, &r);
+    s->pressed_square = square;
+    invert_pressed(&r, square);
     DynamicUpdate(r.x, r.y, r.w, r.h);
     return 1;
 }
@@ -917,6 +1079,10 @@ static int tap(recap_screen *s, int x, int y)
                 recap_create(s);
                 return 1;
             }
+            if (!s->saved_info.current && in_rect(&s->update_button, x, y)) {
+                recap_create(s);
+                return 1;
+            }
             if (in_rect(&s->footer_prev, x, y)) return page_move(s, 0);
             if (in_rect(&s->footer_next, x, y)) return page_move(s, 1);
             if (in_rect(&s->content, x, y)) return page_move(s, x >= s->screen_w / 2);
@@ -953,7 +1119,8 @@ int recap_screen_key_up(recap_screen *s, int key)
         case IV_KEY_LEFT:
         case IV_KEY_UP: return page_move(s, 0);
         case IV_KEY_OK:
-            if (s->view == VIEW_BOOK && s->state != RECAP_READY) {
+            /* Create, retry, or update an earlier recap. */
+            if (s->view == VIEW_BOOK && (s->state != RECAP_READY || !s->saved_info.current)) {
                 recap_create(s);
                 return 1;
             }
@@ -981,5 +1148,6 @@ void recap_screen_destroy(recap_screen *s)
         if (*fonts[i]) CloseFont(*fonts[i]);
         *fonts[i] = NULL;
     }
-    pbr_http_curl_global_cleanup();
+    /* A recap worker may still be inside libcurl: the process ends anyway. */
+    if (!s->job_active) pbr_http_curl_global_cleanup();
 }

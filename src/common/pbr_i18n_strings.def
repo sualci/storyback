@@ -33,10 +33,13 @@ X(LIST_EMPTY,
   "No books in progress.\n\nOpen an EPUB book and read a few pages. Then come back here and tap the refresh button.",
   "No hay libros en curso.\n\nAbre un libro EPUB y lee unas páginas. Después vuelve aquí y pulsa el botón de actualizar.")
 X(RECAP_SAVED, "Recap saved", "Resumen guardado")
+X(LIST_CREATING, "Creating recap...", "Creando resumen...")
 X(STRIP_PAGE, "Page %ld of %ld", "Página %ld de %ld")
 X(LAST_READ, "Last read: %s", "Última lectura: %s")
 X(RECAP_UP_TO_PAGE, "Recap up to page %ld", "Resumen hasta la página %ld")
 X(RECAP_UP_TO_POS, "Recap up to your position", "Resumen hasta tu posición")
+X(RECAP_EARLIER, "Recap of an earlier point", "Resumen de un punto anterior")
+X(BTN_UPDATE_RECAP, "Update recap", "Actualizar resumen")
 X(PAGE_OF, "Page %d of %d", "Página %d de %d")
 X(BTN_TRY_AGAIN, "Try again", "Reintentar")
 X(NO_RECAP_TITLE, "No recap for this point yet", "Aún no hay resumen para este punto")
@@ -60,6 +63,18 @@ X(BUSY_CREATING,
   "Creating your recap...\n\nThis can take up to a minute.",
   "Creando tu resumen...\n\nPuede tardar hasta un minuto.")
 X(BUSY_TEST, "Testing the connection to %s...", "Probando la conexión con %s...")
+X(JOB_UPDATING, "Updating...", "Actualizando...")
+X(JOB_LEAVE_HINT,
+  "You can go back to the list meanwhile. You will be told when it is ready.",
+  "Mientras tanto puedes volver a la lista. Te avisaremos cuando esté listo.")
+X(JOB_READY_TITLE, "Recap ready", "Resumen listo")
+X(JOB_READY_BODY, "%s\n\nOpen the book in the list to read it.", "%s\n\nAbre el libro en la lista para leerlo.")
+X(JOB_BUSY_TITLE, "A recap is being created", "Se está creando un resumen")
+X(JOB_BUSY_BODY, "Wait until the recap of \"%s\" is ready.", "Espera a que esté listo el resumen de «%s».")
+X(JOB_EXIT_BODY,
+  "A recap is still being created. If you leave now, it is lost.\n\nLeave anyway?",
+  "Todavía se está creando un resumen. Si sales ahora, se perderá.\n\n¿Salir igualmente?")
+X(BTN_LEAVE, "Leave", "Salir")
 X(WIFI_ERROR, "Wi-Fi error %d%s%s", "Error de Wi-Fi %d%s%s")
 X(WIFI_TITLE, "No Wi-Fi connection", "Sin conexión Wi-Fi")
 X(WIFI_HINT,

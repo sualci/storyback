@@ -29,7 +29,7 @@ Details in `docs/ARCHITECTURE.md`. Dependencies go bottom-up; only `src/ui/` use
 src/common/      buffer, UTF-8, text, clock, JSON, version
 src/epub/        ZIP (miniz), XML, CFI, text before position
 src/position/    reads explorer-3.db via a private read-only copy
-src/app/         recap session + cache, recap store, launcher registration
+src/app/         recap session + cache, recap store, recap job (worker thread), launcher registration
 src/ai/          config, Gemini / OpenAI-compatible, retries, curl transport
 src/ui/inkview/  screens, layout, actions, menu
 src/main/        InkView entry point

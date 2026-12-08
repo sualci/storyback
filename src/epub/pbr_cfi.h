@@ -32,4 +32,10 @@ typedef struct {
 
 PbrStatus pbr_cfi_parse(const char *position, PbrCfi *out);
 
+/* Document order of two parsed CFIs of the same EPUB: < 0 when `a` comes
+ * before `b`, 0 when they are the same point, > 0 when `a` comes after. Steps
+ * are compared by index (assertions are ignored); a location is before every
+ * location inside it, and a missing character offset counts as 0. */
+int pbr_cfi_compare(const PbrCfi *a, const PbrCfi *b);
+
 #endif

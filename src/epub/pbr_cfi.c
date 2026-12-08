@@ -119,3 +119,25 @@ PbrStatus pbr_cfi_parse(const char *position, PbrCfi *out)
     return PBR_ERR_CFI_SYNTAX;
   return PBR_OK;
 }
+
+/* Step lists in document order; a list that is a prefix of the other comes first. */
+static int compare_steps(const PbrCfiStep *a, size_t na, const PbrCfiStep *b, size_t nb)
+{
+  size_t i;
+  for (i = 0; i < na && i < nb; i++)
+    if (a[i].index != b[i].index) return a[i].index < b[i].index ? -1 : 1;
+  return na == nb ? 0 : (na < nb ? -1 : 1);
+}
+
+int pbr_cfi_compare(const PbrCfi *a, const PbrCfi *b)
+{
+  unsigned long oa, ob;
+  int c = compare_steps(a->pkg, a->npkg, b->pkg, b->npkg);
+  if (c) return c;
+  if (a->has_indirection != b->has_indirection) return a->has_indirection ? 1 : -1;
+  c = compare_steps(a->doc, a->ndoc, b->doc, b->ndoc);
+  if (c) return c;
+  oa = a->has_offset ? a->offset : 0;
+  ob = b->has_offset ? b->offset : 0;
+  return oa == ob ? 0 : (oa < ob ? -1 : 1);
+}

@@ -219,6 +219,29 @@ static void test_cfi_parser(void)
   CHECK_ST(PBR_ERR_CFI_UNSUPPORTED, pbr_cfi_parse("epubcfi(/6/2!/4!/2)", &c));
 }
 
+/* Sign of pbr_cfi_compare(a, b), or 99 when one does not parse. */
+static int cfi_order(const char *a, const char *b)
+{
+  PbrCfi x, y;
+  int c;
+  if (pbr_cfi_parse(a, &x) != PBR_OK || pbr_cfi_parse(b, &y) != PBR_OK) return 99;
+  c = pbr_cfi_compare(&x, &y);
+  return c < 0 ? -1 : c > 0;
+}
+
+static void test_cfi_compare(void)
+{
+  CHECK(cfi_order("epubcfi(/6/4!/4/4/1:28)", "epubcfi(/6/4!/4/4/1:28)") == 0);
+  CHECK(cfi_order("pbr:/webkit?##epubcfi(/6/4!/4/4/1:28)", "epubcfi(/6/4[x]!/4/4[p2]/1:28)") == 0);
+  CHECK(cfi_order("epubcfi(/6/4!/4/4/1:5)", "epubcfi(/6/4!/4/4/1:28)") == -1); /* offset */
+  CHECK(cfi_order("epubcfi(/6/4!/4/4/1:28)", "epubcfi(/6/4!/4/4/1:5)") == 1);
+  CHECK(cfi_order("epubcfi(/6/4!/4/4/1:99)", "epubcfi(/6/4!/4/6/1:0)") == -1); /* next paragraph */
+  CHECK(cfi_order("epubcfi(/6/10!/4/2/1:0)", "epubcfi(/6/4!/4/90/1:500)") == 1); /* later chapter */
+  CHECK(cfi_order("epubcfi(/6/4!/4/4)", "epubcfi(/6/4!/4/4/1:0)") == -1); /* element before its text */
+  CHECK(cfi_order("epubcfi(/6/4!)", "epubcfi(/6/4!/4/2/1:0)") == -1);
+  CHECK(cfi_order("epubcfi(/6/4!/4/4/1)", "epubcfi(/6/4!/4/4/1:0)") == 0); /* no offset = 0 */
+}
+
 static void test_xml_and_entities(void)
 {
   PbrXmlDoc *d = NULL;
@@ -636,6 +659,7 @@ int main(int argc, char **argv)
 {
   if (argc > 1) g_tmp = argv[1];
   test_cfi_parser();
+  test_cfi_compare();
   test_xml_and_entities();
   test_open_and_spine();
   test_resolve();

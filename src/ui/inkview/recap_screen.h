@@ -3,7 +3,10 @@
 
 #include <inkview.h>
 
+#include "ai/pbr_http_curl.h"
+#include "app/pbr_recap_job.h"
 #include "app/pbr_recap_session.h"
+#include "app/pbr_recap_store.h"
 
 /* StoryBack UI. Every screen shows the firmware status bar, then the app
  * header, packed for each view with no gaps (LIST: [home] StoryBack
@@ -11,7 +14,8 @@
  *  - LIST: unfinished EPUBs already started (cover, title, author, % read),
  *          from explorer-3.db (read-only snapshot).
  *  - BOOK: a strip with the book data, and below it the saved recap of the
- *          current position (paginated), or the button to create it, or the
+ *          current position (paginated), or the one of an earlier position
+ *          with an "Update recap" button, or the button to create it, or the
  *          last error with a retry button.
  * All logic lives in src/app, src/position and src/ai. The UI itself is split
  * into recap_screen.c (views and input), recap_layout.c (recap pagination),
@@ -94,9 +98,10 @@ typedef struct {
     /* Icon shown inverted (white on black) while it is touched; empty when
      * none. Every full repaint clears it. */
     recap_rect pressed;
+    int pressed_square;        /* the pressed button is square (inverted whole), not a disc */
     int content_top;           /* first row below the header */
-    /* BOOK */
-    recap_rect strip, recap_title_row, content, primary_button;
+    /* BOOK; update_button is placed when drawn (empty when not shown) */
+    recap_rect strip, recap_title_row, content, primary_button, update_button;
     /* LIST: a vertical list to the bottom edge; rows_per_page full rows plus
      * the top of the next one; square "^" / "v" buttons in the bottom corners */
     int list_top, rows_per_page, row_h;
@@ -116,7 +121,7 @@ typedef struct {
     int selected;
     ibitmap *cover;
     recap_state state;
-    long long saved_created;   /* when the shown recap was made */
+    PbrRecapStoreInfo saved_info; /* the shown recap: when, for which page, current or earlier */
     char error_title[120], error_hint[400], error_detail[300];
 
     /* position verification; `text` is the technical report written to recap.log */
@@ -132,6 +137,21 @@ typedef struct {
     recap_page pages[RECAP_MAX_PAGES];
     int page_count, page;
 
+    /* Recap being created in a worker thread, one at a time, while the app
+     * stays usable (see recap_actions.c). The worker only touches `job`; its
+     * book (job.book) is only read, so the screen may read it too. */
+    PbrRecapJob job;
+    PbrCurlCtx job_curl;
+    int job_active;            /* from "Create" until its result is handled; the
+                                * job stage is IDLE while Wi-Fi connects */
+    int job_shown_stage;       /* last PbrJobStage drawn */
+
+    /* A dialog or menu of ours is open: nothing is repainted under it. */
+    int modal;
+    /* Notice waiting for the screen to be ours again (no dialog, not busy,
+     * in front): the result of a recap made for another screen. */
+    int notice_pending, notice_icon;
+    char notice_title[160], notice_text[600];
 } recap_screen;
 
 void recap_screen_init(recap_screen *s);

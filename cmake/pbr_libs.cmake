@@ -36,19 +36,21 @@ target_link_libraries(pbr_launcher PUBLIC pbr_common)
 target_compile_definitions(pbr_launcher PRIVATE _DEFAULT_SOURCE)
 target_compile_options(pbr_launcher PRIVATE ${PBR_WARNINGS})
 
-# Firmware position (explorer-3.db, read-only copy), session glue and the saved
-# recaps. `sqlite_include` may be empty when `sqlite_lib` is an imported target.
+# Firmware position (explorer-3.db, read-only copy), session glue, the saved
+# recaps and the recap job (position -> text -> AI, run in a worker thread by the
+# app). `sqlite_include` may be empty when `sqlite_lib` is an imported target.
 function(pbr_add_recap_core sqlite_include sqlite_lib)
   add_library(pbr_recap_core STATIC
     ${PBR_ROOT}/src/position/pbr_position_db.c
     ${PBR_ROOT}/src/app/pbr_recap_session.c
     ${PBR_ROOT}/src/app/pbr_recap_store.c
+    ${PBR_ROOT}/src/app/pbr_recap_job.c
   )
   target_include_directories(pbr_recap_core PUBLIC ${PBR_ROOT}/src)
   if(sqlite_include)
     target_include_directories(pbr_recap_core SYSTEM PRIVATE ${sqlite_include})
   endif()
   target_compile_definitions(pbr_recap_core PRIVATE _DEFAULT_SOURCE)
-  target_link_libraries(pbr_recap_core PUBLIC pbr_epub pbr_common ${sqlite_lib})
+  target_link_libraries(pbr_recap_core PUBLIC pbr_epub pbr_ai pbr_common ${sqlite_lib})
   target_compile_options(pbr_recap_core PRIVATE ${PBR_WARNINGS})
 endfunction()

@@ -63,6 +63,21 @@ PbrPosStatus pbr_position_current(const char *db_path, const char *tmp_base,
 PbrPosStatus pbr_position_recent(const char *db_path, const char *tmp_base, PbrBookPosition *out,
                                  size_t max, size_t *count);
 
+/* What became of a book that has data of ours (a saved recap). */
+typedef enum {
+  PBR_BOOK_KEEP = 0,  /* still in the library, or its state is not clear */
+  PBR_BOOK_FINISHED,  /* marked as finished (books_settings.completed) */
+  PBR_BOOK_GONE       /* no longer in the library, or its file was deleted */
+} PbrBookState;
+
+/* pbr_position_recent() plus, from the same snapshot, the state of each of
+ * the `nids` books in `ids` (written to `states`). A book counts as GONE only
+ * when the database has no file for it, or when every file it lists is missing
+ * from a folder that still exists (a card that is not mounted keeps it). */
+PbrPosStatus pbr_position_recent_states(const char *db_path, const char *tmp_base, PbrBookPosition *out,
+                                        size_t max, size_t *count, const long *ids, PbrBookState *states,
+                                        size_t nids);
+
 /* Reading progress 0..100 from cpage/npage (display only), -1 if unknown. */
 int pbr_position_percent(const PbrBookPosition *b);
 

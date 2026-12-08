@@ -29,6 +29,24 @@ void recap_finish(recap_screen *s);
 void recap_unpress(recap_screen *s);
 /* Re-reads which books of the list have a saved recap (after deleting them). */
 void recap_refresh_saved_flags(recap_screen *s);
+/* The book's title, or its file name when the library has none. */
+const char *recap_book_title(const PbrBookPosition *b);
+/* Every Dialog() and menu of the app opens through these two: they mark the
+ * screen as covered (s->modal) until the user closes them, so the recap job
+ * never repaints under them. The handler then gets the screen back (Dialog()
+ * and OpenMenu() callbacks carry no context). A NULL dialog handler just
+ * repaints the screen. */
+typedef void (*recap_dialog_fn)(recap_screen *s, int button);
+typedef void (*recap_menu_fn)(recap_screen *s, int index);
+void recap_dialog(recap_screen *s, int icon, const char *title, const char *text, const char *button1,
+                  const char *button2, recap_dialog_fn handler);
+void recap_menu(recap_screen *s, imenu *menu, int x, int y, recap_menu_fn handler);
+/* 1 when nothing of ours covers the screen (no dialog, menu or busy screen)
+ * and the app is in front: it may be repainted or get a notice. */
+int recap_screen_is_ours(const recap_screen *s);
+/* Shows `title`/`text` with Message() as soon as the screen is ours again;
+ * now if it already is. */
+void recap_notice(recap_screen *s, int icon, const char *title, const char *text);
 
 /* recap_layout.c */
 /* Splits s->recap into blocks and pages for the s->content area. */
@@ -51,8 +69,14 @@ void recap_register_launcher(void);
 ibitmap *recap_app_logo(int size);
 /* BOOK screen: shows the saved recap of the current position, if any. */
 void recap_load_saved(recap_screen *s);
-/* "Create recap" / "Try again": AI settings check, consent, Wi-Fi, request. */
+/* "Create recap" / "Try again" / "Update recap": AI settings check, consent,
+ * Wi-Fi, then the request runs in a worker thread (one at a time); a timer
+ * follows it and shows the result. */
 void recap_create(recap_screen *s);
+/* 1 while a recap is being created for this book. */
+int recap_job_for(const recap_screen *s, long book_id);
+/* What the running recap job is doing, for the screen; NULL when none. */
+const char *recap_job_status(const recap_screen *s);
 /* Menu > Test connection (no API key needed). */
 void recap_test_connection(recap_screen *s);
 

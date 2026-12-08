@@ -12,6 +12,7 @@
 #include <utime.h>
 
 #include "../../third_party/miniz/miniz.h"
+#include "app/pbr_recap_job.h"
 #include "app/pbr_recap_session.h"
 #include "app/pbr_recap_store.h"
 #include "position/pbr_position_db.h"
@@ -565,6 +566,58 @@ static void test_recent(void)
   CHECK(n == 0);
 }
 
+/* Books with a saved recap: finished or removed ones are reported, the rest kept. */
+static void test_book_states(void)
+{
+  const char *db = path_in("explorer-3.db");
+  PbrBookPosition list[8];
+  const long ids[] = {1, 2, 3, 4, 5, 6, 99};
+  PbrBookState st[7];
+  size_t n = 0, i;
+  FileId before;
+  char *rows_sql = sqlite3_mprintf(
+      "INSERT INTO folders VALUES(2, %Q);" /* a memory card that is not mounted */
+      "INSERT INTO books_impl VALUES(1,'Leyendo','X');"
+      "INSERT INTO books_impl VALUES(2,'Terminado','X');"
+      "INSERT INTO books_impl VALUES(3,'Borrado','X');"
+      "INSERT INTO books_impl VALUES(4,'En la tarjeta','X');"
+      "INSERT INTO books_impl VALUES(5,'Sin fichero','X');"
+      "INSERT INTO books_impl VALUES(6,'Sin ajustes','X');"
+      "INSERT INTO files(id,book_id,folder_id,filename) VALUES(10,1,1,'book.epub');"
+      "INSERT INTO files(id,book_id,folder_id,filename) VALUES(20,2,1,'other.epub');"
+      "INSERT INTO files(id,book_id,folder_id,filename) VALUES(30,3,1,'deleted.epub');"
+      "INSERT INTO files(id,book_id,folder_id,filename) VALUES(40,4,2,'card.epub');"
+      "INSERT INTO files(id,book_id,folder_id,filename) VALUES(60,6,1,'other.epub');"
+      "INSERT INTO books_settings VALUES(1,1,%Q,9010,5,40,0,9000,0);"
+      "INSERT INTO books_settings VALUES(2,1,%Q,10,5,40,0,10,0);"     /* older row: not finished */
+      "INSERT INTO books_settings VALUES(2,2,%Q,8010,39,40,1,8000,0);" /* newest row: finished */
+      "INSERT INTO books_settings VALUES(3,1,%Q,7010,5,40,0,7000,0);"
+      "INSERT INTO books_settings VALUES(4,1,%Q,6010,5,40,0,6000,0);"
+      "INSERT INTO books_settings VALUES(5,1,%Q,5010,5,40,0,5000,0);",
+      path_in("no_card"), CFI_OK, CFI_OK, CFI_OK, CFI_OK, CFI_OK, CFI_OK);
+  make_db(db, NULL, rows_sql);
+  sqlite3_free(rows_sql);
+  before = file_id(db);
+
+  for (i = 0; i < 7; i++) st[i] = i == 1 ? PBR_BOOK_KEEP : PBR_BOOK_FINISHED; /* all overwritten */
+  CHECK_POS(PBR_POS_OK, pbr_position_recent_states(db, g_dir, list, 8, &n, ids, st, 7));
+  CHECK(n == 1 && list[0].book_id == 1); /* the list itself is unchanged */
+  CHECK(st[0] == PBR_BOOK_KEEP);
+  CHECK(st[1] == PBR_BOOK_FINISHED);
+  CHECK(st[2] == PBR_BOOK_GONE);  /* file deleted, folder still there */
+  CHECK(st[3] == PBR_BOOK_KEEP);  /* folder missing: maybe a card, keep */
+  CHECK(st[4] == PBR_BOOK_GONE);  /* no file in the library */
+  CHECK(st[5] == PBR_BOOK_KEEP);  /* no settings row, file present */
+  CHECK(st[6] == PBR_BOOK_GONE);  /* unknown book */
+  CHECK(same_id(before, file_id(db)));
+
+  /* Database not readable: nothing is reported as gone. */
+  for (i = 0; i < 7; i++) st[i] = PBR_BOOK_GONE;
+  CHECK_POS(PBR_POS_ERR_COPY, pbr_position_recent_states(path_in("nope.db"), g_dir, list, 8, &n, ids, st, 7));
+  for (i = 0; i < 7; i++) CHECK(st[i] == PBR_BOOK_KEEP);
+  CHECK_POS(PBR_POS_ERR_ARG, pbr_position_recent_states(db, g_dir, list, 8, &n, NULL, st, 7));
+}
+
 /* Phase 5: one saved recap per book, valid only for the same position/file. */
 static void test_store(void)
 {
@@ -578,6 +631,8 @@ static void test_store(void)
   snprintf(dir, sizeof dir, "%s", path_in("recaps"));
   memset(&b, 0, sizeof b);
   b.book_id = 7;
+  b.cpage = 5;
+  b.npage = 40;
   snprintf(b.position, sizeof b.position, "%s", CFI_OK);
   snprintf(b.path, sizeof b.path, "%s", path_in("book.epub"));
   CHECK(stat(b.path, &sb) == 0);
@@ -601,10 +656,51 @@ static void test_store(void)
     moved.book_id = 8;
     CHECK(pbr_recap_store_load(dir, &moved, buf, sizeof buf, NULL) == 0);
   }
-  /* EPUB file changed: ignored too. */
+  /* ...but it is still offered as an earlier recap, with the page it was made at. */
+  {
+    PbrBookPosition later = b, back = b;
+    snprintf(later.position, sizeof later.position, "pbr:/webkit?##epubcfi(/6/4!/4/6/1:7)");
+    memset(&info, 0, sizeof info);
+    CHECK(pbr_recap_store_load_latest(dir, &later, buf, sizeof buf, &info) == 1);
+    CHECK(info.current == 0 && info.cpage == 5 && info.npage == 40 && info.created > 0);
+    CHECK(strcmp(buf, "RESUMEN\nTexto.\n") == 0);
+    CHECK(pbr_recap_store_load_latest(dir, &b, NULL, 0, &info) == 1 && info.current == 1);
+    /* Went back before it: never shown, it would tell what comes next. */
+    snprintf(back.position, sizeof back.position, "pbr:/webkit?##epubcfi(/6/4!/4/4/1:3)");
+    CHECK(pbr_recap_store_load_latest(dir, &back, buf, sizeof buf, NULL) == 0 && buf[0] == 0);
+    snprintf(back.position, sizeof back.position, "pbr:/webkit?##epubcfi(/6/2!/4/2/1:0)");
+    CHECK(pbr_recap_store_load_latest(dir, &back, buf, sizeof buf, NULL) == 0);
+    /* A position that cannot be compared is not "later". */
+    snprintf(later.position, sizeof later.position, "pbr:/webkit?##epubcfi(/6/4!/4/6/1:7");
+    CHECK(pbr_recap_store_load_latest(dir, &later, buf, sizeof buf, NULL) == 0);
+    later = b;
+    later.book_id = 8;
+    CHECK(pbr_recap_store_load_latest(dir, &later, buf, sizeof buf, NULL) == 0);
+  }
+  /* Saved by an earlier version (PBRRECAP2, no pages): still read. */
+  {
+    PbrBookPosition later = b;
+    FILE *f = fopen(path_in("recaps/7.txt"), "wb");
+    CHECK(f != NULL);
+    if (f) {
+      fprintf(f, "PBRRECAP2 7 %lld %lld 1234\n%s\nOLD", (long long)sb.st_size, (long long)sb.st_mtime, CFI_OK);
+      fclose(f);
+    }
+    CHECK(pbr_recap_store_load(dir, &b, buf, sizeof buf, &info) == 1);
+    CHECK(strcmp(buf, "OLD") == 0 && info.created == 1234 && info.cpage == -1 && info.current == 1);
+    snprintf(later.position, sizeof later.position, "pbr:/webkit?##epubcfi(/6/4!/4/6/1:7)");
+    CHECK(pbr_recap_store_load_latest(dir, &later, buf, sizeof buf, &info) == 1);
+    CHECK(info.current == 0 && info.cpage == -1 && info.npage == -1);
+  }
+  /* EPUB file changed: ignored too, also as an earlier recap. */
   ut.actime = ut.modtime = 2000000;
   utime(b.path, &ut);
   CHECK(pbr_recap_store_load(dir, &b, buf, sizeof buf, NULL) == 0);
+  {
+    PbrBookPosition later = b;
+    snprintf(later.position, sizeof later.position, "pbr:/webkit?##epubcfi(/6/4!/4/6/1:7)");
+    CHECK(pbr_recap_store_load_latest(dir, &later, buf, sizeof buf, NULL) == 0);
+  }
   /* Positions with a newline are refused (would break the format). */
   snprintf(b.position, sizeof b.position, "a\nb");
   CHECK(pbr_recap_store_save(dir, &b, 1, 1, "x") == 0);
@@ -619,6 +715,33 @@ static void test_store(void)
     f = fopen(path_in("recaps/9.txt.tmp"), "w");
     if (f) fclose(f);
   }
+  {
+    long ids[4] = {0, 0, 0, 0};
+    size_t n = pbr_recap_store_ids(dir, ids, 4);
+    CHECK(n == 2 && ((ids[0] == 7 && ids[1] == 8) || (ids[0] == 8 && ids[1] == 7)));
+    CHECK(pbr_recap_store_ids(dir, ids, 1) == 1);
+    CHECK(pbr_recap_store_ids(path_in("no_such_dir"), ids, 4) == 0);
+  }
+  /* One book's recap (book finished or removed). */
+  CHECK(pbr_recap_store_remove(dir, 7) == 1 && !exists(path_in("recaps/7.txt")));
+  CHECK(pbr_recap_store_remove(dir, 7) == 1); /* already gone */
+  CHECK(exists(path_in("recaps/8.txt")));
+  /* Pruning drops the recaps of finished and gone books, and keeps the rest. */
+  b.book_id = 7;
+  CHECK(pbr_recap_store_save(dir, &b, 1, 1, "x") == 1);
+  b.book_id = 10; /* not 9: the leftover 9.txt.tmp must stay for clear() below */
+  CHECK(pbr_recap_store_save(dir, &b, 1, 1, "x") == 1);
+  {
+    const long ids[3] = {7, 8, 10};
+    const PbrBookState states[3] = {PBR_BOOK_FINISHED, PBR_BOOK_KEEP, PBR_BOOK_GONE};
+    CHECK(pbr_recap_store_prune(dir, ids, states, 3) == 2);
+    CHECK(!exists(path_in("recaps/7.txt")) && exists(path_in("recaps/8.txt")) &&
+          !exists(path_in("recaps/10.txt")));
+  }
+  b.book_id = 8;
+  CHECK(pbr_recap_store_save(dir, &b, 1, 1, "x") == 1); /* 8.txt again */
+  b.book_id = 7;
+  CHECK(pbr_recap_store_save(dir, &b, 1, 1, "x") == 1);
   CHECK(pbr_recap_store_clear(dir) == 2); /* 7.txt and 8.txt */
   CHECK(!exists(path_in("recaps/7.txt")) && !exists(path_in("recaps/8.txt")));
   CHECK(!exists(path_in("recaps/9.txt.tmp")) && exists(path_in("recaps/notes.md")));
@@ -626,6 +749,105 @@ static void test_store(void)
   CHECK(pbr_recap_store_clear(path_in("no_such_dir")) == 0);
   unlink(path_in("recaps/notes.md"));
   rmdir(dir);
+}
+
+/* ---------- recap job (position -> text -> AI) with a fake transport ---------- */
+
+typedef struct {
+  int calls;
+  long status;          /* HTTP status to answer */
+  char sent[4096];      /* request body seen */
+} JobFake;
+
+/* A Gemini generateContent answer whose text part is the recap JSON. */
+static const char JOB_OK_BODY[] =
+    "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"summary\\\":\\\"Ana lee.\\\","
+    "\\\"characters\\\":[{\\\"name\\\":\\\"Ana\\\",\\\"role\\\":\\\"lectora\\\"}],"
+    "\\\"where_you_left_off\\\":\\\"En el segundo capitulo.\\\"}\"}],\"role\":\"model\"},"
+    "\"finishReason\":\"STOP\",\"index\":0}]}";
+
+static int job_http(void *ctx, const char *url, const char *const *headers, const char *body, size_t body_len,
+                    long timeout_s, PbrHttpResponse *out)
+{
+  JobFake *f = (JobFake *)ctx;
+  (void)url;
+  (void)headers;
+  (void)timeout_s;
+  f->calls++;
+  snprintf(f->sent, sizeof f->sent, "%.*s", (int)body_len, body ? body : "");
+  memset(out, 0, sizeof *out);
+  out->error = PBR_HTTP_OK;
+  out->status = f->status;
+  out->body_len = f->status == 200 ? strlen(JOB_OK_BODY) : 2;
+  out->body = (char *)malloc(out->body_len + 1);
+  memcpy(out->body, f->status == 200 ? JOB_OK_BODY : "{}", out->body_len + 1);
+  return 1;
+}
+
+static void job_setup(PbrRecapJob *j, JobFake *f, const PbrBookPosition *b)
+{
+  memset(j, 0, sizeof *j);
+  memset(f, 0, sizeof *f);
+  f->status = 200;
+  j->book = *b;
+  pbr_ai_config_defaults(&j->cfg);
+  snprintf(j->cfg.api_key, sizeof j->cfg.api_key, "TESTKEY-0123456789");
+  j->cfg.max_attempts = 1;
+  j->transport.http = job_http;
+  j->transport.http_ctx = f;
+  pbr_recap_session_init(&j->session);
+}
+
+static void test_job(void)
+{
+  const char *db = path_in("explorer-3.db");
+  PbrBookPosition list[4];
+  size_t n = 0;
+  static PbrRecapJob j; /* 16 KB of recap text: not on the stack */
+  JobFake f;
+
+  write_db(CFI_OK, 5000);
+  CHECK_POS(PBR_POS_OK, pbr_position_recent(db, g_dir, list, 4, &n));
+  CHECK(n >= 1 && list[0].book_id == 1);
+  if (n < 1) return;
+
+  /* Happy path: the stages end in DONE, only the text before the position is sent. */
+  job_setup(&j, &f, &list[0]);
+  CHECK(pbr_recap_job_stage(&j) == PBR_JOB_IDLE);
+  pbr_recap_job_mark_started(&j);
+  CHECK(pbr_recap_job_stage(&j) == PBR_JOB_CHECKING);
+  CHECK(pbr_recap_job_run(&j) == 1);
+  CHECK(pbr_recap_job_stage(&j) == PBR_JOB_DONE);
+  CHECK(j.failure == PBR_JOB_FAIL_NONE && j.report.ok && j.session.valid);
+  CHECK(f.calls == 1 && contains(f.sent, "hasta aqui") && !contains(f.sent, "FUTURO"));
+  CHECK(!contains(f.sent, "Libro de prueba") && !contains(f.sent, "book.epub")); /* no title or file name */
+  CHECK(contains(j.recap, "Ana lee.") && contains(j.recap, "En el segundo capitulo."));
+  pbr_recap_job_clear(&j);
+  CHECK(j.cfg.api_key[0] == 0 && pbr_recap_job_stage(&j) == PBR_JOB_IDLE);
+
+  /* AI error: FAILED with the AI status, the key is wiped by clear(). */
+  job_setup(&j, &f, &list[0]);
+  f.status = 401;
+  CHECK(pbr_recap_job_run(&j) == 0);
+  CHECK(pbr_recap_job_stage(&j) == PBR_JOB_FAILED && j.failure == PBR_JOB_FAIL_AI);
+  CHECK(j.ai.status == PBR_AI_ERR_AUTH && j.recap[0] == 0);
+  pbr_recap_job_clear(&j);
+  CHECK(j.cfg.api_key[0] == 0);
+
+  /* Position that cannot be verified: nothing is sent. */
+  job_setup(&j, &f, &list[0]);
+  snprintf(j.book.position, sizeof j.book.position, "pbr:/webkit?##epubcfi(/6/4!/4/4/1:999)");
+  CHECK(pbr_recap_job_run(&j) == 0);
+  CHECK(j.failure == PBR_JOB_FAIL_POSITION && !j.report.ok && j.report.error[0]);
+  CHECK(f.calls == 0);
+  pbr_recap_job_clear(&j);
+
+  /* reset() clears the outputs of an earlier run. */
+  job_setup(&j, &f, &list[0]);
+  CHECK(pbr_recap_job_run(&j) == 1);
+  pbr_recap_job_reset(&j);
+  CHECK(pbr_recap_job_stage(&j) == PBR_JOB_IDLE && j.recap[0] == 0 && j.failure == PBR_JOB_FAIL_NONE);
+  pbr_recap_job_clear(&j);
 }
 
 /* For every offset of the target text node, the extracted text ends exactly at
@@ -693,7 +915,9 @@ int main(int argc, char **argv)
   test_cache();
   test_anti_spoiler_sweep();
   test_recent();
+  test_book_states();
   test_store();
+  test_job();
 
   {
     /* Leave nothing behind (only files created by this program). */

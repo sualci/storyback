@@ -50,6 +50,19 @@ percentages.
 There is a cache of the last successful extraction (`extract.cache`), valid as long as the book, the EPUB size and
 mtime, and the CFI match. It stores metadata and the last 700 bytes, never the full text.
 
+**The recap is created in the background** (`src/app/pbr_recap_job.c` + `recap_actions.c`). On the main thread
+the app checks the AI settings and consent and connects to Wi-Fi (`NetConnect` may show system dialogs). Then a
+worker thread runs `pbr_recap_job_run()`: position check, text extraction and AI request (steps 2 to 5), on a
+copy of the book and of the session, with no InkView call. Its current step is an atomic int. A hard timer
+(`SetHardTimer`, once a second) reads it on the main thread, repaints the book's page when the step changes, and
+at the end joins the thread and does the rest there: logs, cache, saving the recap, and the result. Meanwhile
+the app stays usable: the book's page shows the step below the book data (or "Updating..." over an earlier
+recap), the list shows "Creating recap..." on that book, and other books can be opened. One recap at a time.
+If the result is for a screen that is not on view, a notice (`Message`, closes by itself) says so; it waits
+while one of the app's dialogs or menus is open (the `modal` flag, kept by `recap_dialog`/`recap_menu`, through which every `Dialog`/`OpenMenu` opens) or
+the app is behind another one. Leaving with the home button asks first, since closing the app ends the
+request.
+
 ### 3. Take the text read so far (`src/epub/`)
 
 The parser opens the EPUB, resolves the CFI and extracts **only the text before the position**:
@@ -101,9 +114,19 @@ what to do.
 
 The response is parsed with a custom JSON reader and formatted into *Summary*, *Characters* and *Where you left
 off* (`pbr_ai_format_recap`). One recap per book is stored in `recaps/<book_id>.txt` (`pbr_recap_store`), with
-atomic writes. It is valid only while `book_id`, CFI, and EPUB size and mtime match: if you read further, it is
-ignored and a new one is offered. While valid it is shown offline. **The book text is never stored.** The recap
-is paginated with the logic in `recap_layout.c`.
+atomic writes; the header (`PBRRECAP3`) also keeps the reading page it was made at, for display only (files of
+earlier versions, `PBRRECAP2`, are still read, with the page unknown). It is *current* while `book_id`, CFI,
+and EPUB size and mtime match, and is then shown offline. After reading further it is still shown as an
+*earlier* recap, with the page it reaches and an **Update recap** button, but only for the same EPUB file and
+only when its CFI comes strictly before the current one (`pbr_cfi_compare`): if you went back before it, or a
+CFI cannot be compared, it is not shown, since it would tell what comes next. **The book text is never
+stored.** The recap is paginated with the logic in `recap_layout.c`.
+
+Every time the list is loaded, the same database snapshot also reports what became of each book that has a
+saved recap (`pbr_position_recent_states`): the recap is deleted when the book is marked as finished
+(`books_settings.completed` on its newest row) or is gone (the library lists no file for it, or every file it
+lists is missing from a folder that still exists). A folder that does not exist, as on a memory card that is
+not mounted, or a database that cannot be read, keeps every recap.
 
 ## 2. Tools and libraries
 
@@ -134,7 +157,8 @@ src/common/      utilities: buffer, UTF-8, text, clock, JSON, version
 src/epub/        EPUB parser: ZIP, XML, CFI, text before the position
 src/position/    reading explorer-3.db through a private read-only copy
 src/app/         verified session + cache (pbr_recap_session), stored recaps
-                 (pbr_recap_store) and registration in the apps menu (pbr_launcher)
+                 (pbr_recap_store), the recap job run in a worker thread
+                 (pbr_recap_job) and registration in the apps menu (pbr_launcher)
 src/ai/          configuration, Gemini and OpenAI-compatible, retries, libcurl transport
 src/ui/inkview/  screens (recap_screen), pagination (recap_layout), actions
                  (recap_actions) and menu (recap_menu)
@@ -195,7 +219,9 @@ test double. That is why the AI layer, the session and the parser are tested on 
 - The `explorer-3.db` schema is not officially documented and may change with the firmware; schema errors are
   shown as such.
 - The cache depends on the EPUB's size and mtime; a replacement identical in both would not be detected.
-- Generation blocks the interface for up to `timeout` × `attempts`: there is no cancellation.
+- A recap request can take up to `timeout` × `attempts` and cannot be cancelled; only one runs at a time. It
+  continues while you use the app, but closing the app ends it. Whether it keeps running while the reader shows
+  another app, or while the device sleeps, depends on the firmware and has not been verified yet.
 - It has only been tested on the PocketBook Verse Pro Color (B300), firmware 6.8.
 
 ## 6. Build and test

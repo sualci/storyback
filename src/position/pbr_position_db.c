@@ -219,7 +219,75 @@ static PbrPosStatus query_current(sqlite3 *db, void *ctx)
 typedef struct {
   PbrBookPosition *out;
   size_t max, count;
+  const long *ids;       /* books whose state is wanted (may be NULL) */
+  PbrBookState *states;
+  size_t nids;
 } RecentCtx;
+
+/* Newest books_settings row of the book says "completed". `st` (NULL when
+ * the column is missing) is prepared once by query_states(). */
+static int book_finished(sqlite3_stmt *st, long id)
+{
+  if (!st) return 0;
+  sqlite3_reset(st);
+  sqlite3_bind_int64(st, 1, id);
+  return sqlite3_step(st) == SQLITE_ROW && sqlite3_column_int(st, 0) != 0;
+}
+
+/* GONE when the library lists no file for the book, or every file it lists is
+ * missing while its folder exists. A missing folder (a card not mounted) or
+ * any query problem keeps the book. `st` is prepared once by query_states(). */
+static PbrBookState book_presence(sqlite3_stmt *st, long id)
+{
+  int rows = 0, deleted = 0, rc;
+  if (!st) return PBR_BOOK_KEEP;
+  sqlite3_reset(st);
+  sqlite3_bind_int64(st, 1, id);
+  while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
+    const char *file = (const char *)sqlite3_column_text(st, 0);
+    const char *dir = (const char *)sqlite3_column_text(st, 1);
+    char path[1024];
+    rows++;
+    if (!file || !dir || snprintf(path, sizeof path, "%s/%s", dir, file) >= (int)sizeof path) continue;
+    if (access(path, F_OK) != 0 && errno == ENOENT && access(dir, F_OK) == 0) deleted++;
+  }
+  if (rc != SQLITE_DONE) return PBR_BOOK_KEEP;
+  return rows == 0 || deleted == rows ? PBR_BOOK_GONE : PBR_BOOK_KEEP;
+}
+
+static int is_listed(const RecentCtx *rc, long id)
+{
+  size_t i;
+  for (i = 0; i < rc->count; i++)
+    if (rc->out[i].book_id == id) return 1;
+  return 0;
+}
+
+static void query_states(sqlite3 *db, RecentCtx *rc)
+{
+  sqlite3_stmt *finished = NULL, *files = NULL;
+  size_t i;
+  if (rc->nids == 0) return;
+  if (has_column(db, "books_settings", "completed") &&
+      sqlite3_prepare_v2(db,
+                         "SELECT completed FROM books_settings WHERE bookid = ?1 "
+                         "ORDER BY opentime DESC, position_ts DESC LIMIT 1",
+                         -1, &finished, NULL) != SQLITE_OK)
+    finished = NULL;
+  if (sqlite3_prepare_v2(db,
+                         "SELECT f.filename, d.name FROM files f JOIN folders d ON d.id = f.folder_id "
+                         "WHERE f.book_id = ?1",
+                         -1, &files, NULL) != SQLITE_OK)
+    files = NULL;
+  for (i = 0; i < rc->nids; i++) {
+    const long id = rc->ids[i];
+    /* A listed book is unfinished and has a readable EPUB: nothing to ask. */
+    if (is_listed(rc, id)) rc->states[i] = PBR_BOOK_KEEP;
+    else rc->states[i] = book_finished(finished, id) ? PBR_BOOK_FINISHED : book_presence(files, id);
+  }
+  sqlite3_finalize(finished);
+  sqlite3_finalize(files);
+}
 
 /* Rows scanned at most: one per (book, profile); plenty for a home list. */
 #define RECENT_SCAN_ROWS 300
@@ -251,6 +319,7 @@ static PbrPosStatus query_recent(sqlite3 *db, void *ctx)
   sqlite3_finalize(st);
   if (step != SQLITE_ROW && step != SQLITE_DONE) return PBR_POS_ERR_SCHEMA;
   if (rc->count < rc->max) memset(&rc->out[rc->count], 0, sizeof rc->out[rc->count]);
+  query_states(db, rc);
   return PBR_POS_OK;
 }
 
@@ -303,21 +372,39 @@ static PbrPosStatus with_snapshot(const char *db_path, const char *tmp_base, Que
 
 static void reset_book(void *ctx) { memset(ctx, 0, sizeof(PbrBookPosition)); }
 
-static void reset_recent(void *ctx) { ((RecentCtx *)ctx)->count = 0; }
+static void reset_recent(void *ctx)
+{
+  RecentCtx *rc = (RecentCtx *)ctx;
+  size_t i;
+  rc->count = 0;
+  for (i = 0; i < rc->nids; i++) rc->states[i] = PBR_BOOK_KEEP;
+}
 
-PbrPosStatus pbr_position_recent(const char *db_path, const char *tmp_base, PbrBookPosition *out,
-                                 size_t max, size_t *count)
+PbrPosStatus pbr_position_recent_states(const char *db_path, const char *tmp_base, PbrBookPosition *out,
+                                        size_t max, size_t *count, const long *ids, PbrBookState *states,
+                                        size_t nids)
 {
   RecentCtx rc;
   PbrPosStatus ps;
   if (count) *count = 0;
-  if (!db_path || !out || !count || max == 0) return PBR_POS_ERR_ARG;
+  if (!db_path || !out || !count || max == 0 || (nids && (!ids || !states))) return PBR_POS_ERR_ARG;
   rc.out = out;
   rc.max = max;
-  rc.count = 0;
+  rc.ids = ids;
+  rc.states = states;
+  rc.nids = nids;
+  /* Every book is kept unless the query says otherwise. with_snapshot()
+   * resets again before each attempt, and states are only set on success. */
+  reset_recent(&rc);
   ps = with_snapshot(db_path, tmp_base, query_recent, &rc, reset_recent);
   *count = ps == PBR_POS_OK ? rc.count : 0;
   return ps;
+}
+
+PbrPosStatus pbr_position_recent(const char *db_path, const char *tmp_base, PbrBookPosition *out,
+                                 size_t max, size_t *count)
+{
+  return pbr_position_recent_states(db_path, tmp_base, out, max, count, NULL, NULL, 0);
 }
 
 int pbr_position_percent(const PbrBookPosition *b)

@@ -1,7 +1,8 @@
-/* StoryBack UI actions: position verification, recap creation (AI settings
- * check, consent, Wi-Fi, request), the on-device logs and the launcher entry.
- * Drawing is delegated to recap_screen.c. */
+/* StoryBack UI actions: recap creation (AI settings check, consent, Wi-Fi,
+ * then position check, text and request in a worker thread), the on-device
+ * logs and the launcher entry. Drawing is delegated to recap_screen.c. */
 #include <errno.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,9 +18,6 @@
 #include "ui/inkview/recap_internal.h"
 #include "config_example.h" /* generated from tools/config.example.txt */
 #include "ui/inkview/storyback_icons.h"
-
-/* Dialog() callbacks carry no context; the app has a single screen. */
-static recap_screen *g_dialog_screen;
 
 /* ---------- files and logs ---------- */
 
@@ -221,37 +219,29 @@ static void set_error(recap_screen *s, const char *title, const char *hint, cons
     s->state = RECAP_ERROR;
 }
 
-static void show_recap(recap_screen *s, long long created)
+static void show_recap(recap_screen *s, const PbrRecapStoreInfo *info)
 {
     s->state = RECAP_READY;
-    s->saved_created = created;
+    s->saved_info = *info;
     s->page = 0;
     recap_layout_prepare(s);
 }
 
+/* The recap of the current position, or else the one of an earlier position
+ * (shown with an "Update recap" button). */
 void recap_load_saved(recap_screen *s)
 {
     const PbrBookPosition *b = recap_selected_book(s);
     PbrRecapStoreInfo info;
     if (!b) return;
-    s->saved[s->selected] = pbr_recap_store_load(RECAP_STORE_DIR, b, s->recap, sizeof s->recap, &info);
-    if (s->saved[s->selected]) show_recap(s, info.created);
-    else s->state = RECAP_NONE;
-}
-
-/* Re-reads the chosen book's position and verifies it against the EPUB. */
-static int verify_selected(recap_screen *s)
-{
-    const PbrBookPosition *b = recap_selected_book(s);
-    int saved = 0;
-    if (!b) return 0;
-    recap_busy(s, pbr_tr(PBR_S_BUSY_CHECK_POS));
-    pbr_recap_session_refresh_book(&s->session, b, &s->report);
-    if (s->report.ok && !s->report.from_cache && recap_ensure_data_dir())
-        saved = pbr_recap_session_save(&s->session, RECAP_CACHE_FILE);
-    pbr_recap_format(&s->report, s->text, sizeof s->text);
-    write_log(s, saved);
-    return s->report.ok;
+    memset(&info, 0, sizeof info);
+    if (pbr_recap_store_load_latest(RECAP_STORE_DIR, b, s->recap, sizeof s->recap, &info)) {
+        s->saved[s->selected] = info.current;
+        show_recap(s, &info);
+    } else {
+        s->saved[s->selected] = 0;
+        s->state = RECAP_NONE;
+    }
 }
 
 /* ---------- network ---------- */
@@ -276,13 +266,16 @@ static void make_transport(const PbrAiConfig *cfg, PbrCurlCtx *cc, PbrAiTranspor
     t->sleep = sleep_ms;
 }
 
-/* Returns 1 when connected; otherwise fills err with the firmware's reason. */
-static int connect_wifi(recap_screen *s, char *err, size_t n)
+/* Returns 1 when connected; otherwise fills err with the firmware's reason.
+ * With `inline_status` the screen already says it is connecting (the recap
+ * job's status); otherwise a busy screen does. NetConnect() blocks. */
+static int connect_wifi(recap_screen *s, int inline_status, char *err, size_t n)
 {
     int rc;
     const char *e;
     if (QueryNetwork() & NET_CONNECTED) return 1;
-    recap_busy(s, pbr_tr(PBR_S_BUSY_WIFI));
+    if (inline_status) recap_redraw(s, 0);
+    else recap_busy(s, pbr_tr(PBR_S_BUSY_WIFI));
     rc = NetConnect(NULL);
     if (rc == NET_OK) return 1;
     e = NetError(rc);
@@ -293,65 +286,208 @@ static int connect_wifi(recap_screen *s, char *err, size_t n)
 #define WIFI_TITLE pbr_tr(PBR_S_WIFI_TITLE)
 #define WIFI_HINT pbr_tr(PBR_S_WIFI_HINT)
 
-static void run_recap(recap_screen *s)
+/* ---------- the recap job: worker thread + timer ----------
+ * Only the worker runs pbr_recap_job_run() (position check, text, AI
+ * request; no InkView). Everything else happens here on the main thread:
+ * Wi-Fi, logs, saving, and every repaint, driven by a timer that polls the
+ * job's stage once a second. */
+
+#define JOB_TIMER "storyback_recap_job"
+#define JOB_POLL_MS 1000
+
+static recap_screen *g_job_screen; /* timer callbacks carry no context */
+static pthread_t g_job_thread;
+
+static void *job_thread(void *arg)
 {
-    PbrAiConfig cfg;
-    PbrCurlCtx cc;
-    PbrAiTransport t;
-    PbrAiResult r;
-    char err[300], detail[400];
-    char *text = NULL;
-    size_t len = 0;
+    pbr_recap_job_run((PbrRecapJob *)arg);
+    return NULL;
+}
+
+int recap_job_for(const recap_screen *s, long book_id)
+{
+    return s->job_active && s->job.book.book_id == book_id;
+}
+
+const char *recap_job_status(const recap_screen *s)
+{
+    if (!s->job_active) return NULL;
+    switch (pbr_recap_job_stage(&s->job)) {
+        case PBR_JOB_IDLE: return pbr_tr(PBR_S_BUSY_WIFI); /* the worker starts once connected */
+        case PBR_JOB_CHECKING: return pbr_tr(PBR_S_BUSY_CHECK_POS);
+        case PBR_JOB_PREPARING: return pbr_tr(PBR_S_BUSY_PREPARE);
+        default: return pbr_tr(PBR_S_BUSY_CREATING);
+    }
+}
+
+/* The job's book is on screen (its BOOK view). */
+static int job_on_screen(const recap_screen *s)
+{
     const PbrBookPosition *b = recap_selected_book(s);
+    return s->view == VIEW_BOOK && b && b->book_id == s->job.book.book_id;
+}
 
-    if (!b) return;
-    pbr_ai_config_load(&cfg, RECAP_CONFIG_FILE);
-    make_transport(&cfg, &cc, &t);
+/* Error title, hint and detail of a failed job. */
+static void job_error(const PbrRecapJob *j, const char **title, const char **hint, char *detail, size_t n)
+{
+    detail[0] = 0;
+    switch (j->failure) {
+        case PBR_JOB_FAIL_POSITION:
+            *title = pbr_tr(PBR_S_ERR_POSITION_TITLE);
+            *hint = pbr_recap_error_hint(&j->report);
+            snprintf(detail, n, "%s", j->report.error);
+            return;
+        case PBR_JOB_FAIL_READ:
+            *title = pbr_tr(PBR_S_ERR_READ_TITLE);
+            *hint = j->read_error;
+            return;
+        default:
+            *title = pbr_tr(PBR_S_ERR_RECAP_TITLE);
+            *hint = pbr_ai_status_hint(j->ai.status);
+            if (j->ai.http_status)
+                snprintf(detail, n, "%s (HTTP %ld): %s", pbr_ai_status_string(j->ai.status), j->ai.http_status,
+                         j->ai.message);
+            else
+                snprintf(detail, n, "%s: %s", pbr_ai_status_string(j->ai.status), j->ai.message);
+            return;
+    }
+}
 
-    if (!verify_selected(s)) {
-        set_error(s, pbr_tr(PBR_S_ERR_POSITION_TITLE), pbr_recap_error_hint(&s->report), s->report.error);
-        return;
-    }
-    if (!connect_wifi(s, err, sizeof err)) {
-        set_error(s, WIFI_TITLE, WIFI_HINT, err);
-        write_ai_log(&cfg, &cc, "recap", NULL, err);
-        return;
-    }
-    recap_busy(s, pbr_tr(PBR_S_BUSY_PREPARE));
-    if (!pbr_recap_session_read_text(&s->session, &text, &len, err, sizeof err)) {
-        set_error(s, pbr_tr(PBR_S_ERR_READ_TITLE), err, NULL);
-        write_ai_log(&cfg, &cc, "recap", NULL, err);
-        return;
-    }
-    recap_busy(s, pbr_tr(PBR_S_BUSY_CREATING));
-    pbr_ai_generate_recap(&cfg, &t, text, len, &r);
-    free(text);
+/* Logs, cache and, on success, the saved recap. Returns 1 when it was saved. */
+static int record_job_result(recap_screen *s, int ok)
+{
+    PbrRecapJob *j = &s->job;
+    int saved_cache = 0, stored = 0;
 
-    if (r.status == PBR_AI_OK) {
-        pbr_ai_format_recap(&r, s->recap, sizeof s->recap);
-        s->saved[s->selected] =
-            pbr_recap_store_save(RECAP_STORE_DIR, b, s->session.file_size, s->session.file_mtime, s->recap);
-        show_recap(s, (long long)time(NULL));
+    /* The position check of the job is now the last one (recap.log, cache). */
+    s->session = j->session;
+    s->report = j->report;
+    if (j->report.ok && !j->report.from_cache && recap_ensure_data_dir())
+        saved_cache = pbr_recap_session_save(&s->session, RECAP_CACHE_FILE);
+    pbr_recap_format(&s->report, s->text, sizeof s->text);
+    write_log(s, saved_cache);
+    if (j->failure != PBR_JOB_FAIL_POSITION)
+        write_ai_log(&j->cfg, &s->job_curl, "recap", j->failure == PBR_JOB_FAIL_READ ? NULL : &j->ai,
+                     j->failure == PBR_JOB_FAIL_READ ? j->read_error : NULL);
+    if (ok) {
+        /* Saved for the position it was made for, even if the list moved on. */
+        stored = pbr_recap_store_save(RECAP_STORE_DIR, &j->book, j->session.file_size, j->session.file_mtime,
+                                      j->recap);
+        recap_refresh_saved_flags(s);
+    }
+    return stored;
+}
+
+/* The job's book is on screen: its page shows the result. */
+static void show_job_result(recap_screen *s, int ok, int stored, const char *title, const char *hint,
+                            const char *detail)
+{
+    const PbrRecapJob *j = &s->job;
+    const PbrBookPosition *b = recap_selected_book(s);
+    if (!ok) {
+        set_error(s, title, hint, detail);
+    } else if (stored) {
+        recap_load_saved(s); /* current, or earlier if the list moved on meanwhile */
+    } else if (strcmp(b->position, j->book.position) == 0) {
+        /* Could not be saved: shown once, for this exact position only. */
+        PbrRecapStoreInfo info;
+        snprintf(s->recap, sizeof s->recap, "%s", j->recap);
+        info.created = (long long)time(NULL);
+        info.current = 1;
+        info.cpage = j->book.cpage;
+        info.npage = j->book.npage;
+        show_recap(s, &info);
     } else {
-        if (r.http_status)
-            snprintf(detail, sizeof detail, "%s (HTTP %ld): %s", pbr_ai_status_string(r.status), r.http_status,
-                     r.message);
-        else
-            snprintf(detail, sizeof detail, "%s: %s", pbr_ai_status_string(r.status), r.message);
-        set_error(s, pbr_tr(PBR_S_ERR_RECAP_TITLE), pbr_ai_status_hint(r.status), detail);
+        s->state = RECAP_NONE;
     }
-    write_ai_log(&cfg, &cc, "recap", &r, NULL);
-    memset(cfg.api_key, 0, sizeof cfg.api_key);
-    pbr_ai_result_free(&r);
+    /* A dialog or busy screen is in front: it repaints when it closes. */
+    if (recap_screen_is_ours(s)) recap_redraw(s, 1);
+}
+
+/* Main thread, once the worker has ended: logs, cache, saved recap, and the
+ * result on screen (the book's view) or as a notice (anywhere else). */
+static void finish_job(recap_screen *s)
+{
+    PbrRecapJob *j = &s->job;
+    const int ok = pbr_recap_job_stage(j) == PBR_JOB_DONE;
+    /* Back from another app the list is shown, so a notice tells the result. */
+    const int on_screen = job_on_screen(s) && !s->in_background;
+    const int stored = record_job_result(s, ok);
+    char detail[400];
+    const char *title = NULL, *hint = NULL;
+
+    if (!ok) job_error(j, &title, &hint, detail, sizeof detail);
+    /* The job is over before anything is drawn ("Creating recap..." goes away). */
+    s->job_active = 0;
+    if (on_screen) {
+        show_job_result(s, ok, stored, title, hint, detail);
+    } else {
+        char text[600];
+        if (ok) snprintf(text, sizeof text, pbr_tr(PBR_S_JOB_READY_BODY), recap_book_title(&j->book));
+        else snprintf(text, sizeof text, "%s\n\n%s", recap_book_title(&j->book), hint);
+        /* Repaints (the list loses "Creating recap...") and then shows the notice,
+         * or keeps it for when the screen is ours again. */
+        recap_notice(s, ok ? ICON_INFORMATION : ICON_WARNING, ok ? pbr_tr(PBR_S_JOB_READY_TITLE) : title, text);
+    }
+    pbr_recap_job_clear(j); /* after the hint and the title, which may point into the job */
+}
+
+static void job_tick(void)
+{
+    recap_screen *s = g_job_screen;
+    PbrJobStage st;
+    if (!s || !s->job_active) return;
+    st = pbr_recap_job_stage(&s->job);
+    if (st == PBR_JOB_DONE || st == PBR_JOB_FAILED) {
+        pthread_join(g_job_thread, NULL); /* already ended: returns at once */
+        finish_job(s);
+        return;
+    }
+    /* New step: only the job's own BOOK view shows it. */
+    if ((int)st != s->job_shown_stage) {
+        s->job_shown_stage = (int)st;
+        if (job_on_screen(s) && s->state != RECAP_READY && recap_screen_is_ours(s)) recap_redraw(s, 0);
+    }
+    SetHardTimer(JOB_TIMER, job_tick, JOB_POLL_MS);
+}
+
+/* Connects to Wi-Fi (blocking, with the status in the BOOK view) and starts
+ * the worker. Errors before it starts are shown in the BOOK view as before. */
+static void start_recap(recap_screen *s)
+{
+    const PbrBookPosition *b = recap_selected_book(s);
+    PbrRecapJob *j = &s->job;
+    char err[300];
+
+    if (!b || s->job_active) return;
+    pbr_recap_job_reset(j);
+    j->book = *b;
+    pbr_ai_config_load(&j->cfg, RECAP_CONFIG_FILE);
+    make_transport(&j->cfg, &s->job_curl, &j->transport);
+    j->session = s->session;
+    s->job_active = 1; /* the stage stays IDLE while Wi-Fi connects */
+
+    if (!connect_wifi(s, 1, err, sizeof err)) {
+        write_ai_log(&j->cfg, &s->job_curl, "recap", NULL, err);
+        pbr_recap_job_clear(j);
+        s->job_active = 0;
+        set_error(s, WIFI_TITLE, WIFI_HINT, err);
+        return;
+    }
+    pbr_recap_job_mark_started(j); /* busy from now on, before the thread runs */
+    s->job_shown_stage = PBR_JOB_CHECKING;
+    if (pthread_create(&g_job_thread, NULL, job_thread, j) != 0) {
+        write_ai_log(&j->cfg, &s->job_curl, "recap", NULL, "could not start the worker thread");
+        pbr_recap_job_clear(j);
+        s->job_active = 0;
+        set_error(s, pbr_tr(PBR_S_ERR_RECAP_TITLE), pbr_tr(PBR_S_HINT_NO_MEMORY), "pthread_create");
+        return;
+    }
+    g_job_screen = s;
+    SetHardTimer(JOB_TIMER, job_tick, JOB_POLL_MS);
 }
 
 /* ---------- AI settings (config.txt is edited outside the app) ---------- */
-
-static void message_closed(int button)
-{
-    (void)button;
-    if (g_dialog_screen) recap_redraw(g_dialog_screen, 1);
-}
 
 /* Writes the commented template to config.txt unless the file already exists. */
 static void ensure_config_file(void)
@@ -373,7 +509,6 @@ void recap_show_ai_help(recap_screen *s)
     static char msg[900]; /* Dialog() keeps the pointer */
     int n;
 
-    g_dialog_screen = s;
     ensure_config_file();
     pbr_ai_config_load(&cfg, RECAP_CONFIG_FILE);
     pbr_ai_endpoint_host(&cfg, host, sizeof host);
@@ -385,7 +520,7 @@ void recap_show_ai_help(recap_screen *s)
     else
         snprintf(msg + n, sizeof msg - (size_t)n, "%s", pbr_tr(PBR_S_AI_NOW_NOT_SET));
     memset(cfg.api_key, 0, sizeof cfg.api_key);
-    Dialog(ICON_INFORMATION, pbr_tr(PBR_S_MENU_AI), msg, "OK", NULL, message_closed);
+    recap_dialog(s, ICON_INFORMATION, pbr_tr(PBR_S_MENU_AI), msg, "OK", NULL, NULL);
 }
 
 /* ---------- "Create recap" ---------- */
@@ -410,13 +545,11 @@ static int consent_given(const char *host)
     return strcmp(buf, host) == 0;
 }
 
-static void consent_handler(int button)
+static void consent_handler(recap_screen *s, int button)
 {
-    recap_screen *s = g_dialog_screen;
     PbrAiConfig cfg;
     char host[128];
     FILE *f;
-    if (!s) return;
     if (button != 1) {
         recap_redraw(s, 1); /* back to the book, nothing sent */
         return;
@@ -428,7 +561,7 @@ static void consent_handler(int button)
         fprintf(f, "%s\n", host);
         fclose(f);
     }
-    run_recap(s);
+    start_recap(s);
     recap_finish(s);
 }
 
@@ -438,25 +571,34 @@ void recap_create(recap_screen *s)
     char host[128];
     int ready;
     static char consent_text[800]; /* Dialog() keeps the pointer */
+    static char busy_text[400];
+    const PbrBookPosition *b = recap_selected_book(s);
 
-    if (!recap_selected_book(s)) return;
-    g_dialog_screen = s;
+    if (!b) return;
+    if (s->job_active) {
+        /* One recap at a time; this book's own job is already on screen. */
+        if (!recap_job_for(s, b->book_id)) {
+            snprintf(busy_text, sizeof busy_text, pbr_tr(PBR_S_JOB_BUSY_BODY), recap_book_title(&s->job.book));
+            Message(ICON_INFORMATION, pbr_tr(PBR_S_JOB_BUSY_TITLE), busy_text, 3000);
+        }
+        return;
+    }
     pbr_ai_config_load(&cfg, RECAP_CONFIG_FILE);
     ready = pbr_ai_config_ready(&cfg);
     pbr_ai_endpoint_host(&cfg, host, sizeof host);
     memset(cfg.api_key, 0, sizeof cfg.api_key);
     if (!ready) {
         ensure_config_file();
-        Dialog(ICON_WARNING, pbr_tr(PBR_S_NOAI_TITLE), pbr_tr(PBR_S_NOAI_BODY), "OK", NULL, message_closed);
+        recap_dialog(s, ICON_WARNING, pbr_tr(PBR_S_NOAI_TITLE), pbr_tr(PBR_S_NOAI_BODY), "OK", NULL, NULL);
         return;
     }
     if (!consent_given(host)) {
         snprintf(consent_text, sizeof consent_text, pbr_tr(PBR_S_CONSENT_BODY), host);
-        Dialog(ICON_QUESTION, pbr_tr(PBR_S_CONSENT_TITLE), consent_text, pbr_tr(PBR_S_BTN_SEND),
-               pbr_tr(PBR_S_BTN_CANCEL), consent_handler);
+        recap_dialog(s, ICON_QUESTION, pbr_tr(PBR_S_CONSENT_TITLE), consent_text, pbr_tr(PBR_S_BTN_SEND),
+                     pbr_tr(PBR_S_BTN_CANCEL), consent_handler);
         return;
     }
-    run_recap(s);
+    start_recap(s);
     recap_finish(s);
 }
 
@@ -472,17 +614,16 @@ void recap_test_connection(recap_screen *s)
     long http = 0;
     int ok, secure;
 
-    g_dialog_screen = s;
     pbr_ai_config_load(&cfg, RECAP_CONFIG_FILE);
     pbr_ai_endpoint_host(&cfg, host, sizeof host);
     secure = strncmp(cfg.endpoint, "https://", 8) == 0;
     make_transport(&cfg, &cc, &t);
-    if (!connect_wifi(s, err, sizeof err)) {
+    if (!connect_wifi(s, 0, err, sizeof err)) {
         snprintf(msg, sizeof msg, "%s\n\n%s", WIFI_HINT, err);
         /* WIFI_TITLE/WIFI_HINT resolve in the current language */
         write_ai_log(&cfg, &cc, "connection test", NULL, err);
         recap_finish(s);
-        Dialog(ICON_WARNING, WIFI_TITLE, msg, "OK", NULL, message_closed);
+        recap_dialog(s, ICON_WARNING, WIFI_TITLE, msg, "OK", NULL, NULL);
         return;
     }
     snprintf(busy, sizeof busy, pbr_tr(PBR_S_BUSY_TEST), host);
@@ -496,5 +637,5 @@ void recap_test_connection(recap_screen *s)
                  detail);
     memset(cfg.api_key, 0, sizeof cfg.api_key);
     recap_finish(s);
-    Dialog(ok ? ICON_INFORMATION : ICON_WARNING, pbr_tr(PBR_S_TEST_TITLE), msg, "OK", NULL, message_closed);
+    recap_dialog(s, ok ? ICON_INFORMATION : ICON_WARNING, pbr_tr(PBR_S_TEST_TITLE), msg, "OK", NULL, NULL);
 }

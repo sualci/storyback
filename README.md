@@ -16,7 +16,11 @@ Version 1.0.0 — see [CHANGELOG.md](CHANGELOG.md).
 - **Books in Progress** list: the EPUB books you have started and not finished, with cover, author and progress.
 - **Spoiler-free recaps**: the text before your position is taken from the EPUB itself, using the exact
   position (EPUB CFI) saved by the PocketBook reader. If that position cannot be verified, nothing is sent.
-- **Saved recaps**: a recap is kept on the reader and shown again, without any connection, until you read further.
+- **Saved recaps**: a recap is kept on the reader and shown again, without any connection. After you read
+  further it stays on screen, with the page it reaches and an **Update recap** button. It is deleted when you
+  finish the book or remove it from the reader.
+- **Recaps in the background**: while a recap is being created you can go back to the list or open other
+  books; a notice tells you when it is ready.
 - **Bring your own AI**: you choose the service, the model and the token in `config.txt`. Requests go straight
   from the reader to that service; there is no StoryBack server.
 - Works with UTF-8, UTF-16 and Latin-1/Windows-1252 EPUBs, and any alphabet the reader can display.
@@ -160,7 +164,7 @@ Everything else (XML/XHTML and EPUB CFI parsing, JSON, UTF-8 handling) is plain 
 src/common/      shared utilities (buffer, UTF-8, text, clock, JSON, version)
 src/epub/        EPUB analyzer: ZIP, XML, CFI, text before the position
 src/position/    library database reader (read-only snapshot)
-src/app/         verified session, cache, saved recaps, launcher registration
+src/app/         verified session, cache, saved recaps, recap job, launcher registration
 src/ai/          settings, Gemini and OpenAI-compatible request/response, libcurl transport
 src/ui/inkview/  screens, recap layout, actions, header menu
 src/main/        InkView entry point
