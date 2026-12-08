@@ -13,7 +13,7 @@ Version 1.0.0 — see [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
-- **Books in Progress** list: the EPUB books you have started and not finished, with cover, author and progress.
+- **Books in progress** list: the EPUB books you have started and not finished, with cover, author and progress.
 - **Spoiler-free recaps**: the text before your position is taken from the EPUB itself, using the exact
   position (EPUB CFI) saved by the PocketBook reader. If that position cannot be verified, nothing is sent.
 - **Saved recaps**: a recap is kept on the reader and shown again, without any connection. After you read
@@ -24,6 +24,7 @@ Version 1.0.0 — see [CHANGELOG.md](CHANGELOG.md).
 - **Bring your own AI**: you choose the service, the model and the token in `config.txt`. Requests go straight
   from the reader to that service; there is no StoryBack server.
 - Works with UTF-8, UTF-16 and Latin-1/Windows-1252 EPUBs, and any alphabet the reader can display.
+- Follows the reader's dark mode.
 - Custom icon and name in the reader's Applications menu.
 
 ## Requirements
@@ -33,8 +34,9 @@ Version 1.0.0 — see [CHANGELOG.md](CHANGELOG.md).
   models' SDK (B288), so other models such as the Verse, Verse Lite and Verse Pro should work too, but they
   have not been tried on a real device.
 - An AI service and, usually, an API key: for example a free Google Gemini key from
-  [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (the free tier has usage limits), an
-  OpenAI-compatible service, or a local server such as Ollama (no key needed).
+  [aistudio.google.com/apikey](https://aistudio.google.com/apikey) or a free OpenRouter key from
+  [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) (free tiers have usage limits), another
+  OpenAI-compatible service, or a local server such as Ollama (no key needed). See [Configuration](#configuration).
 - Wi-Fi on the reader when creating a recap.
 
 ## Installation
@@ -51,27 +53,78 @@ original as `view.json.storyback-backup`).
 ## Configuration
 
 StoryBack has no settings screen for the AI: typing a token on an e-ink keyboard is awkward, so everything is
-in one text file on the reader, `system/storyback/config.txt`. Open **Menu > AI settings** once and StoryBack
-creates it from [`tools/config.example.txt`](tools/config.example.txt) and tells you where it is. Connect the
-reader to a computer, edit the file, and you are done.
+in one text file on the reader, `config.txt`.
 
-The service is chosen with `provider`:
+### 1. Get the example file
 
-- `provider=gemini` (default): Google Gemini.
-- `provider=openai`: any OpenAI-compatible service (OpenAI, OpenRouter, Groq, Ollama, LM Studio, llama.cpp...).
-  Set `endpoint` to its base URL; use `http://` and the address of your computer for a local AI.
+Take [`tools/config.example.txt`](tools/config.example.txt) from this repository (open it and use **Download
+raw file**) and rename it to `config.txt`. It lists every setting with comments.
+
+You can also let the reader create it: open **Menu > AI settings** once and StoryBack writes the same example
+to the right place and tells you where it is.
+
+### 2. Put it on the reader
+
+1. Connect the reader to your computer with USB and accept the data-transfer prompt on the reader.
+2. In the reader's internal storage, open the `system` folder and create a `storyback` folder inside it if it
+   is not there yet.
+3. Copy `config.txt` there, so that it ends up as **`system/storyback/config.txt`** (on the reader itself:
+   `/mnt/ext1/system/storyback/config.txt`).
+4. Edit it with any plain-text editor (Notepad, TextEdit...) using one of the examples below, save it, and
+   eject the reader safely.
+
+Lines are `key=value`; lines starting with `#` are ignored. Your key is never written to the logs.
+
+### 3. Choose your AI: two free examples
+
+**Google Gemini** (free tier, with daily limits)
+
+1. Sign in with a Google account at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and
+   choose **Create API key**.
+2. Paste the key in `config.txt`:
 
 ```
-# Gemini
 provider=gemini
-api_key=YOUR_KEY
+api_key=PASTE_YOUR_API_KEY_HERE
 model=gemini-flash-latest
+```
 
-# Your own AI (Ollama on a computer at home, no key)
+**OpenRouter** (free models)
+
+1. Create an account at [openrouter.ai](https://openrouter.ai) and create a key at
+   [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys).
+2. Paste the key in `config.txt`:
+
+```
+provider=openai
+endpoint=https://openrouter.ai/api/v1
+api_key=PASTE_YOUR_API_KEY_HERE
+model=openrouter/free
+
+language=es
+max_chars=100000
+timeout=90
+attempts=2
+```
+
+`openrouter/free` picks one of OpenRouter's free models for each request, so the quality of the recap can
+change from one to the next; free models often accept less text, hence `max_chars=100000` (about 16,000 words).
+The last four lines are optional: `language=es` shows the app in Spanish (leave it out to follow the reader's
+language), and the rest are explained in the table below.
+
+**Other services.** `provider=openai` works with any OpenAI-compatible service (OpenAI, Groq, LM Studio,
+llama.cpp...): set `endpoint` to its base URL. For your own AI at home, use `http://` and your computer's
+address; no key is needed:
+
+```
 provider=openai
 endpoint=http://192.168.1.50:11434/v1
 model=llama3.1:8b
 ```
+
+Whichever service you choose, its own terms apply to what you send (see [Legal notice](#legal-notice)).
+
+### All settings
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -86,10 +139,12 @@ model=llama3.1:8b
 | `ca_file` | none | Root certificate file, only if the secure connection fails |
 
 **Menu > Test AI connection** checks Wi-Fi and that the configured server answers (it sends no key and no text).
+
 ## Usage
 
-1. The start screen lists the books you have started (at least 1 % read). Tap the refresh button (top right)
-   after reading more in another book.
+1. The start screen lists the books you have started and not finished (at least 5 pages read), up to the 30 most
+   recently opened. The list is reloaded every time
+   you come back to StoryBack; tap the refresh button (top right) to reload it at any other time.
 2. Tap a book. Its strip shows the cover, progress and last reading date.
 3. Tap **Create recap**. If the AI is not set up yet, StoryBack tells you where to do it (see Configuration). The first time, it asks for your consent to send the text to your AI service.
 4. The recap appears below the book strip. Turn pages with the arrows, the page keys, or by tapping the left or
@@ -113,11 +168,19 @@ Full details: [PRIVACY.md](PRIVACY.md).
 
 ## Legal notice
 
-StoryBack is a personal reading tool. You are responsible for the books you use it with: use it only with
-books you are entitled to read, and keep the recaps for your personal use. Sending a book's text to an AI
-service and redistributing AI-generated summaries may be restricted by copyright law or by the book's license
-in your country. Recaps are generated by an AI model and may contain mistakes. StoryBack is not affiliated with
-PocketBook, Google or any AI provider.
+StoryBack is a personal reading tool. It only connects your reader with the AI service that **you** choose and
+configure; it has no server and no terms of its own for the processing.
+
+- **The AI service's conditions apply.** What happens to the text you send (storage, use to train models,
+  usage limits, cost, availability) depends entirely on the service and plan you use and on its terms. Free
+  tiers in particular may use what you send to improve their models. Read those terms before you use it.
+- **Your use is your responsibility.** Which EPUBs you load, whether you are entitled to read them and to send
+  their text to an AI service, and what you do with the recaps are up to each user. Sending a book's text to an
+  AI service and sharing AI-generated summaries may be restricted by copyright law or by the book's license in
+  your country. Use it only with books you are entitled to read, and keep the recaps for your personal use.
+
+Recaps are generated by an AI model and may contain mistakes. StoryBack is not affiliated with PocketBook,
+Google, OpenRouter or any AI provider.
 
 ## License
 
