@@ -8,8 +8,8 @@ X(MENU_TEST, "Test AI connection", "Probar conexión IA")
 X(MENU_DELETE, "Delete saved recaps", "Borrar resúmenes guardados")
 X(MENU_ABOUT, "About %s", "Acerca de %s")
 X(ABOUT_BODY,
-  "%s %s\n\nRecaps of the books you are reading, up to where you left off, without spoilers.\n\nBy %s\n%s\n(news and new versions)",
-  "%s %s\n\nResúmenes de los libros que estás leyendo, hasta donde lo dejaste, sin spoilers.\n\nPor %s\n%s\n(novedades y nuevas versiones)")
+  "%s %s\n\nRecaps of the books you are reading, up to where you left off, without spoilers.\n\nBy %s\n%s\n(news and latest versions)",
+  "%s %s\n\nResúmenes de los libros que estás leyendo, hasta donde lo dejaste, sin spoilers.\n\nPor %s\n%s\n(novedades y últimas versiones)")
 X(SAVED_RECAPS, "Saved recaps", "Resúmenes guardados")
 X(DELETE_FAILED, "Some recaps could not be deleted.", "No se pudieron borrar algunos resúmenes.")
 X(DELETED_ONE, "1 recap deleted.", "1 resumen borrado.")

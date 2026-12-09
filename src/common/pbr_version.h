@@ -4,7 +4,7 @@
 /* Single source of the app's identity (About dialog, HTTP User-Agent).
  * Keep in sync with CHANGELOG.md. */
 #define STORYBACK_NAME "StoryBack"
-#define STORYBACK_VERSION "1.0.0"
+#define STORYBACK_VERSION "1.1.0"
 #define STORYBACK_AUTHOR "sualci"
 #define STORYBACK_URL "github.com/sualci"
 /* Public GitHub repository whose releases Menu > Check for updates reads. */

@@ -23,7 +23,7 @@
 It asks the AI of your choice for a recap of **what you have read up to your exact position**, and nothing
 after it, so the recap cannot spoil what comes next. The app is available in English and Spanish.
 
-Version 1.0.0 — see [CHANGELOG.md](CHANGELOG.md).
+Version 1.1.0 — see [CHANGELOG.md](CHANGELOG.md).
 
 ## How it works
 
@@ -75,7 +75,7 @@ Version 1.0.0 — see [CHANGELOG.md](CHANGELOG.md).
 > but have not been tried on a real device.
 
 1. **Download** the `.zip` of the latest release from
-   [Releases](https://github.com/sualci/storyback/releases/latest) (for example `StoryBack-v1.0.0.app.zip`),
+   [Releases](https://github.com/sualci/storyback/releases/latest) (for example `StoryBack-v1.1.0.app.zip`),
    unzip it and take the `StoryBack.app` inside.
 2. **Copy it to the reader.** Connect the PocketBook to your computer with USB, accept the data-transfer prompt
    on the reader, and copy `StoryBack.app` into its `applications` folder.

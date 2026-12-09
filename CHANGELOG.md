@@ -6,14 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-09
+
+Coming from 1.0.0, install this version by hand (copy `StoryBack.app` as in the README); from now on, later
+versions can be installed from **Menu > Check for updates**.
+
 ### Added
 
 - **Menu > Check for updates**: shows your version and the latest one published on GitHub. If a newer one
   exists, **Install** downloads the release's `.zip` over Wi-Fi, checks its size and the SHA-256 checksum that
   GitHub publishes for it, takes `StoryBack.app` out of it, checks that it is a PocketBook app, and only then
-  replaces `StoryBack.app`; if anything fails, the installed version is kept. The new version
-  starts once you close StoryBack (the app offers to close itself). It only runs when you tap it, and sends nothing about you or your books
-  (see PRIVACY.md). Result in `system/storyback/update.log`.
+  replaces `StoryBack.app`; if anything fails, the installed version is kept. The new version starts once you
+  close StoryBack (the app offers to close itself). It only runs when you tap it, and sends nothing about you or
+  your books (see PRIVACY.md). Result in `system/storyback/update.log`.
 - `tools/package-release.sh` stages the release ZIP (`StoryBack-vX.Y.Z.app.zip`, with `StoryBack.app` inside),
   the one file every release must carry.
 
