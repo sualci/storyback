@@ -61,7 +61,7 @@ static void write_update_log(const char *phase, const PbrUpdateResult *r, const 
 static void close_handler(recap_screen *s, int button)
 {
     if (button == 1) CloseApp();
-    else recap_redraw(s, 1);
+    else recap_redraw(s, 0);
 }
 
 static void install_handler(recap_screen *s, int button)
@@ -73,7 +73,7 @@ static void install_handler(recap_screen *s, int button)
     int ok;
 
     if (button != 1) {
-        recap_redraw(s, 1);
+        recap_redraw(s, 0);
         return;
     }
     make_curl_ctx(&cc);
