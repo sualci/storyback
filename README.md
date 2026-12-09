@@ -74,7 +74,9 @@ Version 1.0.0 — see [CHANGELOG.md](CHANGELOG.md).
 > tested on the **PocketBook Verse Pro Color**. Other models (Verse, Verse Lite, Verse Pro...) should work too,
 > but have not been tried on a real device.
 
-1. **Download** the latest `StoryBack.app` from [Releases](https://github.com/sualci/storyback/releases/latest).
+1. **Download** the latest release from [Releases](https://github.com/sualci/storyback/releases/latest) and take
+   the `StoryBack.app` file. If the release only has a `.zip` (as 1.0.0 does: `StoryBack-v1.0.0.app.zip`),
+   unzip it and take the `StoryBack.app` inside.
 2. **Copy it to the reader.** Connect the PocketBook to your computer with USB, accept the data-transfer prompt
    on the reader, and copy `StoryBack.app` into its `applications` folder.
 3. **Set up your AI.** Create your own key, for example a free Gemini key at
