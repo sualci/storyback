@@ -16,7 +16,8 @@ target_link_libraries(pbr_epub PUBLIC pbr_miniz)
 target_compile_options(pbr_epub PRIVATE ${PBR_WARNINGS})
 
 # Shared code with a .c file (the rest of src/common is header-only).
-add_library(pbr_common STATIC ${PBR_ROOT}/src/common/pbr_json.c ${PBR_ROOT}/src/common/pbr_i18n.c)
+add_library(pbr_common STATIC ${PBR_ROOT}/src/common/pbr_json.c ${PBR_ROOT}/src/common/pbr_i18n.c
+            ${PBR_ROOT}/src/common/pbr_sha256.c)
 target_include_directories(pbr_common PUBLIC ${PBR_ROOT}/src)
 target_compile_options(pbr_common PRIVATE ${PBR_WARNINGS})
 
@@ -35,6 +36,13 @@ add_library(pbr_launcher STATIC ${PBR_ROOT}/src/app/pbr_launcher.c)
 target_link_libraries(pbr_launcher PUBLIC pbr_common)
 target_compile_definitions(pbr_launcher PRIVATE _DEFAULT_SOURCE)
 target_compile_options(pbr_launcher PRIVATE ${PBR_WARNINGS})
+
+# App updates: latest GitHub release, version compare, checked download of the
+# release ZIP (miniz extracts the app) and install. HTTP transport and downloader are injected (libcurl in the app).
+add_library(pbr_update STATIC ${PBR_ROOT}/src/app/pbr_update.c)
+target_link_libraries(pbr_update PUBLIC pbr_ai pbr_common pbr_miniz)
+target_compile_definitions(pbr_update PRIVATE _DEFAULT_SOURCE)
+target_compile_options(pbr_update PRIVATE ${PBR_WARNINGS})
 
 # Firmware position (explorer-3.db, read-only copy), session glue, the saved
 # recaps and the recap job (position -> text -> AI, run in a worker thread by the

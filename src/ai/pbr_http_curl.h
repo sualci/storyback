@@ -21,4 +21,9 @@ void pbr_http_curl_global_cleanup(void);
 int pbr_http_curl(void *ctx, const char *url, const char *const *headers, const char *body,
                   size_t body_len, long timeout_s, PbrHttpResponse *out);
 
+/* PbrDownloadFn: HTTPS only, follows up to 5 HTTPS redirects (GitHub release
+ * files), streams the body to a file instead of memory. */
+int pbr_http_curl_download(void *ctx, const char *url, const char *const *headers, const char *path,
+                           size_t max_bytes, long timeout_s, PbrHttpResponse *out);
+
 #endif

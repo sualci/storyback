@@ -56,6 +56,13 @@ target_compile_definitions(test_launcher PRIVATE _DEFAULT_SOURCE)
 target_link_libraries(test_launcher PRIVATE pbr_launcher)
 add_test(NAME launcher COMMAND test_launcher ${CMAKE_CURRENT_BINARY_DIR})
 
+# App updates: SHA-256, version compare, GitHub release parsing, checked
+# install. Fake transport and downloader; files in a temporary folder.
+add_executable(test_update test_update.c)
+target_compile_definitions(test_update PRIVATE _DEFAULT_SOURCE)
+target_link_libraries(test_update PRIVATE pbr_update)
+add_test(NAME update COMMAND test_update ${CMAKE_CURRENT_BINARY_DIR})
+
 # Optional: validation against real EPUBs (not stored in the repo). Slow.
 #   cmake -DPBR_REAL_EPUBS=/path/to/dir ...
 set(PBR_REAL_EPUBS "" CACHE PATH "Directory with real .epub files")

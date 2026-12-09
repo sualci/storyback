@@ -1,6 +1,8 @@
 #ifndef PBRECAP_RECAP_INTERNAL_H
 #define PBRECAP_RECAP_INTERNAL_H
 
+#include <stdio.h>
+
 #include "common/pbr_i18n.h"
 #include "ui/inkview/recap_screen.h"
 
@@ -8,7 +10,9 @@
  *  - recap_screen.c:  views, drawing, navigation and input dispatch.
  *  - recap_layout.c:  recap text -> blocks -> pages.
  *  - recap_actions.c: verification, recap creation, Wi-Fi, logs, launcher.
- *  - recap_menu.c:    header menu (AI settings, test connection, delete recaps, about). */
+ *  - recap_menu.c:    header menu (AI settings, test connection, delete recaps,
+ *                     check for updates, about).
+ *  - recap_update.c:  Menu > Check for updates (GitHub release, download, install). */
 
 /* recap_screen.c */
 /* Every size in the UI (fonts, margins, rows, buttons) is written for a screen
@@ -82,6 +86,22 @@ int recap_job_for(const recap_screen *s, long book_id);
 const char *recap_job_status(const recap_screen *s);
 /* Menu > Test connection (no API key needed). */
 void recap_test_connection(recap_screen *s);
+/* Connects to Wi-Fi under a busy screen (blocking). Returns 1 when connected;
+ * otherwise err holds the firmware's reason. */
+int recap_connect_wifi(recap_screen *s, char *err, size_t n);
+/* The "Wi-Fi did not connect" dialog, with the firmware's reason. */
+void recap_show_wifi_error(recap_screen *s, const char *err);
+/* Absolute path of the running StoryBack.app (RECAP_APP_PATH if unknown). */
+void recap_self_path(char *out, size_t size);
+/* Opens a file inside RECAP_DATA_DIR, creating the folder first. */
+FILE *recap_open_data_file(const char *path, const char *mode);
+/* Local time as "YYYY-MM-DD HH:MM:SS", for logs. */
+void recap_now_string(char *buf, size_t n);
+
+/* recap_update.c */
+/* Menu > Check for updates: latest release on GitHub, then download and
+ * install it if the user agrees. */
+void recap_check_updates(recap_screen *s);
 
 /* Explains that the AI (service, model, token) is set in config.txt, creating
  * the file from the template if missing. */

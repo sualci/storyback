@@ -21,6 +21,64 @@ X(BTN_DELETE, "Delete", "Borrar")
 X(BTN_CANCEL, "Cancel", "Cancelar")
 X(BTN_SEND, "Send", "Enviar")
 
+/* ---- Menu > Check for updates ---- */
+X(MENU_UPDATE, "Check for updates", "Buscar actualizaciones")
+X(UPDATE_TITLE, "Updates", "Actualizaciones")
+X(BUSY_UPDATE_CHECK, "Checking for updates...", "Buscando actualizaciones...")
+X(BUSY_UPDATE_DOWNLOAD,
+  "Downloading and installing StoryBack %s...\n\nThis can take up to a minute.",
+  "Descargando e instalando StoryBack %s...\n\nPuede tardar hasta un minuto.")
+X(UPDATE_LATEST,
+  "You have the latest version of StoryBack (%s).\n\nLatest published version: %s.",
+  "Tienes la última versión de StoryBack (%s).\n\nÚltima versión publicada: %s.")
+X(UPDATE_AVAILABLE_TITLE, "New version available", "Nueva versión disponible")
+X(UPDATE_AVAILABLE,
+  "StoryBack %s is available. You have version %s.\n\nWhat's new: %s\n\nDownload and install it now over Wi-Fi (%lu KB)?",
+  "Ya está disponible StoryBack %s. Tienes la versión %s.\n\nNovedades: %s\n\n¿Descargarla e instalarla ahora por Wi-Fi (%lu KB)?")
+X(UPDATE_MANUAL,
+  "StoryBack %s is available. You have version %s.\n\nThis version cannot be installed from the app. Download it from %s and copy StoryBack.app into the applications folder of the reader.",
+  "Ya está disponible StoryBack %s. Tienes la versión %s.\n\nEsta versión no se puede instalar desde la app. Descárgala de %s y copia StoryBack.app en la carpeta applications del lector.")
+X(BTN_INSTALL, "Install", "Instalar")
+X(BTN_NOT_NOW, "Not now", "Ahora no")
+X(UPDATE_DONE_TITLE, "Update installed", "Actualización instalada")
+X(UPDATE_DONE,
+  "StoryBack %s is installed. It starts the next time you open StoryBack.\n\nClose StoryBack now?",
+  "StoryBack %s está instalada. Se usará la próxima vez que abras StoryBack.\n\n¿Cerrar StoryBack ahora?")
+X(UPDATE_RESTART,
+  "StoryBack %s is already installed. Close StoryBack and open it again to use it.",
+  "StoryBack %s ya está instalada. Cierra StoryBack y vuelve a abrirla para usarla.")
+X(BTN_CLOSE, "Close", "Cerrar")
+X(BTN_LATER, "Later", "Más tarde")
+X(UPDATE_CHECK_FAIL, "Could not check for updates. %s\n\n(%s)", "No se pudo buscar actualizaciones. %s\n\n(%s)")
+X(UPDATE_INSTALL_FAIL,
+  "The update could not be installed. Your version (%s) has not changed. %s\n\n(%s)",
+  "No se pudo instalar la actualización. Tu versión (%s) no ha cambiado. %s\n\n(%s)")
+X(UPD_HINT_NETWORK, "Check the Wi-Fi connection and try again.", "Revisa la conexión Wi-Fi e inténtalo de nuevo.")
+X(UPD_HINT_TLS,
+  "The secure connection failed. Check that the date and time of the reader are correct.",
+  "Falló la conexión segura. Comprueba que la fecha y la hora del lector son correctas.")
+X(UPD_HINT_TIMEOUT, "GitHub took too long to answer. Try again in a moment.",
+  "GitHub tardó demasiado en responder. Inténtalo de nuevo en un momento.")
+X(UPD_HINT_NO_RELEASE, "No published version was found.", "No se encontró ninguna versión publicada.")
+X(UPD_HINT_RATE_LIMIT, "GitHub limits how often it can be asked. Try again in an hour.",
+  "GitHub limita cuántas veces se le puede preguntar. Inténtalo de nuevo dentro de una hora.")
+X(UPD_HINT_MOVED,
+  "StoryBack's releases page has moved. Download the new version by hand from StoryBack's new page.",
+  "La página de versiones de StoryBack se ha movido. Descarga la nueva versión a mano desde la nueva página de StoryBack.")
+X(UPD_HINT_BAD_RELEASE,
+  "This version was not published in a form the app can install. Download it by hand from the releases page.",
+  "Esta versión no se publicó de forma que la app pueda instalarla. Descárgala a mano desde la página de versiones.")
+X(UPD_HINT_SERVER, "GitHub is not available right now. Try again later.",
+  "GitHub no está disponible ahora mismo. Inténtalo más tarde.")
+X(UPD_HINT_BAD_RESPONSE, "The answer from GitHub could not be read. Try again later.",
+  "No se pudo leer la respuesta de GitHub. Inténtalo más tarde.")
+X(UPD_HINT_CHECKSUM, "The downloaded file is damaged or incomplete. Try again.",
+  "El archivo descargado está dañado o incompleto. Inténtalo de nuevo.")
+X(UPD_HINT_NOT_APP, "The downloaded file is not StoryBack for PocketBook.",
+  "El archivo descargado no es StoryBack para PocketBook.")
+X(UPD_HINT_IO, "The file could not be saved on the reader. Check that there is free space and try again.",
+  "No se pudo guardar el archivo en el lector. Comprueba que hay espacio libre e inténtalo de nuevo.")
+
 /* ---- list and book screens ---- */
 X(UNKNOWN_AUTHOR, "Unknown author", "Autor desconocido")
 X(BUSY_LOOKING, "Looking for your books...", "Buscando tus libros...")

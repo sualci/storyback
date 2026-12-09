@@ -46,5 +46,6 @@ model=gemini-flash-latest
 #timeout=90
 #attempts=2
 
-# Root certificate file (PEM) if the secure connection fails.
+# Root certificate file (PEM) if the secure connection to the AI service fails.
+# Used for the AI service only (update checks always use the reader's own certificates).
 #ca_file=/mnt/ext1/system/storyback/cacert.pem

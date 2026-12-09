@@ -21,8 +21,8 @@
 #define PBR_AI_MODEL_MAX 96
 
 /* Default model: Google's alias for the current Gemini Flash, so an installed
- * app keeps working when a model version is retired (the app does not update
- * itself). Configurable to pin a version; a 404 from the API is reported as
+ * app keeps working when a model version is retired (updates are installed
+ * only when the user asks, so old versions stay in use). Configurable to pin a version; a 404 from the API is reported as
  * "model not available". */
 #define PBR_AI_DEFAULT_MODEL "gemini-flash-latest"
 /* Bytes of read text sent by default (the most recent part): about 80,000
@@ -104,6 +104,14 @@ typedef int (*PbrHttpFn)(void *ctx, const char *url, const char *const *headers,
                          const char *body, size_t body_len, long timeout_s,
                          PbrHttpResponse *out);
 void pbr_http_response_free(PbrHttpResponse *r);
+
+/* GET `url` into the file `path` (created or truncated), following redirects
+ * over HTTPS only, at most max_bytes (PBR_HTTP_ERR_TOO_LARGE beyond). Fills
+ * out like PbrHttpFn, with no body: body_len is the number of bytes written.
+ * The file holds whatever the server sent, also for a non-200 status; the
+ * caller checks the status and removes the file. Used for app updates. */
+typedef int (*PbrDownloadFn)(void *ctx, const char *url, const char *const *headers, const char *path,
+                             size_t max_bytes, long timeout_s, PbrHttpResponse *out);
 
 /* ---------- result ---------- */
 

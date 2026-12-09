@@ -40,6 +40,7 @@
 #define RECAP_CONSENT_FILE RECAP_DATA_DIR "/consent"     /* host the user agreed to send text to */
 #define RECAP_STORE_DIR RECAP_DATA_DIR "/recaps"         /* one recap per book */
 #define RECAP_AI_LOG_FILE RECAP_DATA_DIR "/recap_ai.log" /* metadata only, never the key/text */
+#define RECAP_UPDATE_LOG RECAP_DATA_DIR "/update.log"    /* update checks and installs */
 
 /* Launcher (Applications menu) entry: title and icon, see pbr_launcher.h. */
 #define RECAP_APP_ID "U_storyback"

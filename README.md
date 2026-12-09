@@ -74,8 +74,8 @@ Version 1.0.0 — see [CHANGELOG.md](CHANGELOG.md).
 > tested on the **PocketBook Verse Pro Color**. Other models (Verse, Verse Lite, Verse Pro...) should work too,
 > but have not been tried on a real device.
 
-1. **Download** the latest release from [Releases](https://github.com/sualci/storyback/releases/latest) and take
-   the `StoryBack.app` file. If the release only has a `.zip` (as 1.0.0 does: `StoryBack-v1.0.0.app.zip`),
+1. **Download** the `.zip` of the latest release from
+   [Releases](https://github.com/sualci/storyback/releases/latest) (for example `StoryBack-v1.0.0.app.zip`),
    unzip it and take the `StoryBack.app` inside.
 2. **Copy it to the reader.** Connect the PocketBook to your computer with USB, accept the data-transfer prompt
    on the reader, and copy `StoryBack.app` into its `applications` folder.
@@ -175,7 +175,7 @@ Whichever service you choose, its own terms apply to what you send (see [Legal n
 | `max_chars` | `500000` | Bytes of read text sent at most (only the most recent part, about 80,000 words). Lower it for small local models |
 | `timeout` | `90` | Seconds per attempt |
 | `attempts` | `2` | Attempts for temporary errors |
-| `ca_file` | none | Root certificate file, only if the secure connection fails |
+| `ca_file` | none | Root certificate file, only if the secure connection to the AI service fails (not used for updates) |
 
 **Menu > Test AI connection** checks Wi-Fi and that the configured server answers (it sends no key and no text).
 
@@ -189,19 +189,33 @@ Whichever service you choose, its own terms apply to what you send (see [Legal n
    The recap is saved until you finish the book or remove it; after you read further, **Update recap** brings it
    up to date.
 
-The menu also has **Delete saved recaps** and **About**. StoryBack reads UTF-8, UTF-16
+The menu also has **Delete saved recaps**, **Check for updates** and **About**. StoryBack reads UTF-8, UTF-16
 and Latin-1 EPUBs, and follows the reader's dark mode.
 
 If something fails, the screen says why and what to do (no Wi-Fi, invalid key, quota, unsupported EPUB...).
-The logs `system/storyback/recap.log`, `recap_ai.log` and `launcher.log` help with problems; they
+The logs `system/storyback/recap.log`, `recap_ai.log`, `update.log` and `launcher.log` help with problems; they
 never contain the API key or the book text.
+
+## Updates
+
+**Menu > Check for updates** connects to Wi-Fi and asks GitHub for the latest release of StoryBack. It tells you
+which version you have and which one is the latest. If a newer one exists, **Install** downloads the release's
+`.zip` over Wi-Fi, checks it (size and the SHA-256 checksum GitHub publishes for it), takes `StoryBack.app` out of
+it, checks that it is a PocketBook app and only then replaces `applications/StoryBack.app`. If anything fails,
+your installed version stays as it was. The new version starts once you close StoryBack: tap **Close** when it
+offers it, or exit StoryBack later (the Home button only sends it to the background). Your settings and saved
+recaps are kept.
+
+StoryBack never checks for updates by itself. You can also update by hand: download the `.zip` from the
+[releases page](https://github.com/sualci/storyback/releases), unzip it and copy `StoryBack.app` over the old one.
 
 ## Privacy
 
 When you create a recap, StoryBack sends **the text of the book that you have already read** (up to `max_chars`,
 the most recent part) to the AI service you configured, with your token. It does not send the title, the
 author, the file name or anything after your position. Nothing else leaves the reader: no analytics, no
-telemetry, no StoryBack server. The service processes the text under its own terms (for example, on Gemini's free
+telemetry, no StoryBack server. **Check for updates** contacts GitHub only when you tap it, and sends nothing
+about you or your books. The service processes the text under its own terms (for example, on Gemini's free
 tier Google may use it to improve its products); with a local AI it stays on your network.
 
 Full details: [PRIVACY.md](PRIVACY.md).
@@ -244,6 +258,9 @@ From Windows PowerShell, prefix the commands with `wsl -d Ubuntu-24.04 --`.
 - `tools/build.sh` looks for the SDK in `~/.local/opt/pocketbook-sdk-b300-6.8`; set `POCKETBOOK_SDK_DIR` otherwise.
   It checks that the result is a 32-bit ARM softfp binary linked to `libinkview`, `libsqlite3` and `libcurl`.
 - `tools/package-device-test.sh` builds, tests and stages the files to copy in `build/device-test/`.
+- `tools/package-release.sh` builds, tests and stages in `build/release/` the ZIP every GitHub release must
+  carry (`StoryBack-vX.Y.Z.app.zip`, with `StoryBack.app` inside); in-app updates download it and check it
+  against the SHA-256 that GitHub shows for the asset.
 - `tools/check-abi.sh <sysroot>` checks that the built app finds every library and symbol it needs in another
   SDK's sysroot (for example SDK-B288 for the monochrome models; see [docs/BUILD.md](docs/BUILD.md)).
 - `python3 tools/make_icon.py` regenerates the launcher icon (`assets/launcher/`,
@@ -258,7 +275,7 @@ From Windows PowerShell, prefix the commands with `wsl -d Ubuntu-24.04 --`.
 | InkView (`libinkview`) | SDK / firmware | UI, fonts, covers, Wi-Fi |
 | FreeType | SDK / firmware | Text rendering (InkView) |
 | SQLite 3 | SDK / firmware | Reading a private read-only copy of the library database (`explorer-3.db`) |
-| libcurl 7.82 (NSS) | SDK / firmware | HTTP(S) requests to your AI service |
+| libcurl 7.82 (NSS) | SDK / firmware | HTTP(S) requests to your AI service and to GitHub (updates) |
 | miniz 11.0.2 | bundled in `third_party/miniz` | Reading EPUB (ZIP) files |
 
 Everything else (XML/XHTML and EPUB CFI parsing, JSON, UTF-8 handling) is plain C99 in this repository.
@@ -269,10 +286,10 @@ Everything else (XML/XHTML and EPUB CFI parsing, JSON, UTF-8 handling) is plain 
 <summary><b>Project layout</b></summary>
 
 ```
-src/common/      shared utilities (buffer, UTF-8, text, clock, JSON, version)
+src/common/      shared utilities (buffer, UTF-8, text, clock, JSON, SHA-256, version)
 src/epub/        EPUB analyzer: ZIP, XML, CFI, text before the position
 src/position/    library database reader (read-only snapshot)
-src/app/         verified session, cache, saved recaps, recap job, launcher registration
+src/app/         verified session, cache, saved recaps, recap job, launcher registration, updates
 src/ai/          settings, Gemini and OpenAI-compatible request/response, libcurl transport
 src/ui/inkview/  screens, recap layout, actions, header menu
 src/main/        InkView entry point

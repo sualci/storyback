@@ -68,6 +68,7 @@ add_executable(StoryBackApp
   src/ui/inkview/recap_layout.c
   src/ui/inkview/recap_actions.c
   src/ui/inkview/recap_menu.c
+  src/ui/inkview/recap_update.c
   src/ai/pbr_http_curl.c
 )
 set_target_properties(StoryBackApp PROPERTIES
@@ -110,6 +111,7 @@ target_link_libraries(StoryBackApp PRIVATE
   pbr_common
   pbr_ai
   pbr_launcher
+  pbr_update
   ${PB_CURL_LIBRARY}
   inkview
   freetype

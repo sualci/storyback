@@ -37,13 +37,12 @@ void recap_migrate_legacy_data(void)
     rename(RECAP_LEGACY_DATA_DIR, RECAP_DATA_DIR);
 }
 
-/* Opens a file inside RECAP_DATA_DIR, creating the folder first. */
-static FILE *open_data_file(const char *path, const char *mode)
+FILE *recap_open_data_file(const char *path, const char *mode)
 {
     return recap_ensure_data_dir() ? fopen(path, mode) : NULL;
 }
 
-static void now_string(char *buf, size_t n)
+void recap_now_string(char *buf, size_t n)
 {
     time_t now = time(NULL);
     buf[0] = 0;
@@ -55,9 +54,9 @@ static void now_string(char *buf, size_t n)
 static void write_log(const recap_screen *s, int saved)
 {
     char when[32];
-    FILE *f = open_data_file(RECAP_LOG_FILE, "w");
+    FILE *f = recap_open_data_file(RECAP_LOG_FILE, "w");
     if (!f) return;
-    now_string(when, sizeof when);
+    recap_now_string(when, sizeof when);
     fprintf(f, "%s %s\nDate: %s\nFirmware DB: %s (read-only, copied to %s)\n", STORYBACK_NAME,
             STORYBACK_VERSION, when, RECAP_FIRMWARE_DB, RECAP_TMP_DIR);
     if (s->report.have_book)
@@ -81,9 +80,9 @@ static void write_ai_log(const PbrAiConfig *cfg, const PbrCurlCtx *cc, const cha
                          const PbrAiResult *r, const char *extra)
 {
     char when[32], masked[64], host[128];
-    FILE *f = open_data_file(RECAP_AI_LOG_FILE, "a");
+    FILE *f = recap_open_data_file(RECAP_AI_LOG_FILE, "a");
     if (!f) return;
-    now_string(when, sizeof when);
+    recap_now_string(when, sizeof when);
     pbr_ai_mask_key(cfg->api_key, masked, sizeof masked);
     pbr_ai_endpoint_host(cfg, host, sizeof host);
     fprintf(f, "[%s] %s\n  provider=%s host=%s model=%s key=%s timeout=%lds max_attempts=%d max_chars=%lu\n"
@@ -135,10 +134,34 @@ static const storyback_icon_set *launcher_icons(void)
     return closest_icons(theme > 0 ? theme : STORYBACK_ICON_DEFAULT_SIZE);
 }
 
+/* /proc/self/exe as the kernel reports it; 0 if unknown. */
+static int read_self_exe(char *out, size_t size)
+{
+    ssize_t n = readlink("/proc/self/exe", out, size - 1);
+    if (n <= 0 || (size_t)n >= size - 1) return 0;
+    out[n] = 0;
+    return 1;
+}
+
+static void strip_suffix(char *s, const char *suffix)
+{
+    size_t len = strlen(s), k = strlen(suffix);
+    if (len > k && strcmp(s + len - k, suffix) == 0) s[len - k] = 0;
+}
+
+void recap_self_path(char *out, size_t size)
+{
+    if (!read_self_exe(out, size)) {
+        snprintf(out, size, "%s", RECAP_APP_PATH);
+        return;
+    }
+    /* After the file was replaced (an update), the kernel marks the old one. */
+    strip_suffix(out, " (deleted)");
+}
+
 void recap_register_launcher(void)
 {
     char self[512];
-    ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
     const storyback_icon_set *icons = launcher_icons();
     PbrLauncherEntry e;
     PbrLauncherStatus st = PBR_LAUNCHER_ERROR;
@@ -146,8 +169,7 @@ void recap_register_launcher(void)
     FILE *f;
 
     /* The entry must point at this very binary, wherever it was copied. */
-    if (n > 0 && (size_t)n < sizeof self - 1) self[n] = 0;
-    else snprintf(self, sizeof self, "%s", RECAP_APP_PATH);
+    recap_self_path(self, sizeof self);
     e.id = RECAP_APP_ID;
     e.app_path = self;
     e.title = STORYBACK_NAME;
@@ -162,7 +184,7 @@ void recap_register_launcher(void)
                                                   icons->focused_len);
     if (icons_ok) st = pbr_launcher_register(RECAP_LAUNCHER_CONFIG, RECAP_LAUNCHER_BACKUP, &e);
 
-    if ((f = open_data_file(RECAP_LAUNCHER_LOG, "w")) != NULL) {
+    if ((f = recap_open_data_file(RECAP_LAUNCHER_LOG, "w")) != NULL) {
         fprintf(f, "app=%s\nicons=%s (%d px; theme app icons: %d px)\nview.json: %s\n", self,
                 icons_ok ? "ok" : "FAILED", icons->size, theme_app_icon_size(),
                 icons_ok ? pbr_launcher_status_string(st) : "skipped");
@@ -283,8 +305,21 @@ static int connect_wifi(recap_screen *s, int inline_status, char *err, size_t n)
     return 0;
 }
 
+int recap_connect_wifi(recap_screen *s, char *err, size_t n)
+{
+    return connect_wifi(s, 0, err, n);
+}
+
 #define WIFI_TITLE pbr_tr(PBR_S_WIFI_TITLE)
 #define WIFI_HINT pbr_tr(PBR_S_WIFI_HINT)
+
+void recap_show_wifi_error(recap_screen *s, const char *err)
+{
+    static char msg[500]; /* Dialog() keeps the pointer */
+    snprintf(msg, sizeof msg, "%s\n\n%s", WIFI_HINT, err);
+    recap_finish(s);
+    recap_dialog(s, ICON_WARNING, WIFI_TITLE, msg, "OK", NULL, NULL);
+}
 
 /* ---------- the recap job: worker thread + timer ----------
  * Only the worker runs pbr_recap_job_run() (position check, text, AI
@@ -495,7 +530,7 @@ static void ensure_config_file(void)
     struct stat sb;
     FILE *f;
     if (stat(RECAP_CONFIG_FILE, &sb) == 0) return;
-    if ((f = open_data_file(RECAP_CONFIG_FILE, "wb")) != NULL) {
+    if ((f = recap_open_data_file(RECAP_CONFIG_FILE, "wb")) != NULL) {
         fwrite(storyback_config_example, 1, sizeof storyback_config_example, f);
         fclose(f);
     }
@@ -557,7 +592,7 @@ static void consent_handler(recap_screen *s, int button)
     pbr_ai_config_load(&cfg, RECAP_CONFIG_FILE);
     pbr_ai_endpoint_host(&cfg, host, sizeof host);
     memset(cfg.api_key, 0, sizeof cfg.api_key);
-    if ((f = open_data_file(RECAP_CONSENT_FILE, "w")) != NULL) {
+    if ((f = recap_open_data_file(RECAP_CONSENT_FILE, "w")) != NULL) {
         fprintf(f, "%s\n", host);
         fclose(f);
     }
@@ -619,11 +654,8 @@ void recap_test_connection(recap_screen *s)
     secure = strncmp(cfg.endpoint, "https://", 8) == 0;
     make_transport(&cfg, &cc, &t);
     if (!connect_wifi(s, 0, err, sizeof err)) {
-        snprintf(msg, sizeof msg, "%s\n\n%s", WIFI_HINT, err);
-        /* WIFI_TITLE/WIFI_HINT resolve in the current language */
         write_ai_log(&cfg, &cc, "connection test", NULL, err);
-        recap_finish(s);
-        recap_dialog(s, ICON_WARNING, WIFI_TITLE, msg, "OK", NULL, NULL);
+        recap_show_wifi_error(s, err);
         return;
     }
     snprintf(busy, sizeof busy, pbr_tr(PBR_S_BUSY_TEST), host);

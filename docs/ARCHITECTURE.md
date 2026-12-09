@@ -135,6 +135,36 @@ saved recap (`pbr_position_recent_states`): the recap is deleted when the book i
 lists is missing from a folder that still exists). A folder that does not exist, as on a memory card that is
 not mounted, or a database that cannot be read, keeps every recap.
 
+### 7. Updates (`src/app/pbr_update.c`, `recap_update.c`)
+
+**Menu > Check for updates** runs only when the user taps it (never automatically), on the main thread under a
+busy screen, and refuses to start while a recap job runs. It sends `GET
+https://api.github.com/repos/<STORYBACK_REPO>/releases/latest` (`pbr_version.h`; drafts and pre-releases are
+never returned) with no credentials, reads `tag_name` and the first asset named `StoryBack*.zip` (any case) with
+its `size` and `digest` (`sha256:<hex>`, the checksum GitHub computes for every asset), and compares the tag
+with `STORYBACK_VERSION` number by number (`pbr_version_compare`: `1.10.0 > 1.9.0`, `1.1.0-beta < 1.1.0`). A
+newer release without such a ZIP, or without a digest, is reported with a link to download it by hand.
+
+**Install** downloads the ZIP with `pbr_http_curl_download` (HTTPS only, also on the redirect GitHub uses for
+release files; streamed to `system/storyback/update.zip.tmp`, never more than the size GitHub reports) and checks
+its size and SHA-256 against the API's. miniz then extracts `StoryBack.app` (at the top of the ZIP, or
+`applications/StoryBack.app`; CRC-checked) next to the installed app as `StoryBack.app.tmp` (same folder, so the
+final rename is atomic), which is installed only if its ELF header is a 32-bit little-endian ARM executable
+without the hard-float flag. Then a single `rename()` replaces the running `StoryBack.app` (path from
+`/proc/self/exe`); the running process keeps its unlinked binary, and the new one starts on the next launch. A
+dialog then offers **Close** (`CloseApp()`) or **Later**: pressing Home does not close an InkView app, so the old
+version stays in memory until the user exits it. (Restarting automatically from a forked child, as Better Stats
+does, was tried: on the Verse Pro Color the app closed but did not reopen.) If that rename fails (no rename over
+a running binary fails on Linux for being in use; only permissions, a read-only or full card, or a folder in the
+way, none of which a retry would fix), or anything else fails, the temporary files are deleted and the installed
+app is left as it was. These requests always use the system certificates: the
+`ca_file` setting is for the AI service only. Downloads abort below 1 KB/s for 15 s (60 s at most each). The checksum protects against a broken or cut download; trust in the content itself
+rests on HTTPS to GitHub and on who can publish releases in the repository. The result goes to `update.log`.
+
+A release must therefore carry a `StoryBack*.zip` with `StoryBack.app` inside (`tools/package-release.sh`
+makes `StoryBack-vX.Y.Z.app.zip`); no separate checksum file is needed. Data in `system/storyback/` is untouched
+by an update.
+
 ## 2. Tools and libraries
 
 | Need | Tool | Why |
@@ -143,6 +173,7 @@ not mounted, or a database that cannot be read, keeps every recap.
 | XML/XHTML, CFI, JSON, UTF-8 | **Custom C99** (`pbr_xml`, `pbr_cfi`, `pbr_json`, `pbr_utf8`) | The CFI requires counting elements and UTF-16 offsets exactly, and a generic XML parser does not expose them; it also adds no dependencies to the reader |
 | Read position and books | **SQLite 3** from the firmware | The reader already stores the CFI there; read-only on a copy |
 | HTTPS requests | **libcurl 7.82 (NSS)** from the firmware | Already on the device; TLS with certificate verification |
+| Update checksum | **Custom C99 SHA-256** (`pbr_sha256`) | A few dozen lines; tested against the FIPS 180-4 vectors |
 | UI, fonts, covers, Wi-Fi | **InkView** + FreeType from the SDK | PocketBook's native API for e-ink, touch and keys |
 | Screen sizes | **`recap_px()`** (`recap_internal.h`) | Every size is written for a 1072 px shorter side (6" 300 dpi: Verse Pro, Verse Pro Color) and scaled to the real screen, so the layout keeps its proportions on 758×1024 (Verse) or larger screens. On 1072 px it is the identity |
 | In-app icons (header, pager, list arrows) | **Firmware theme** via `GetResource()`: `back`, `home`, `bw_menu_open_b`, `refresh`; the pager uses the small thin chevrons `desktop_arrow_left_outline` and `desktop_arrow_right_outline`, and the list's `^`/`v` arrows are copies of that `<` turned a quarter, drawn (dark pixels only) on square see-through buttons floating in the bottom corners (8-bit icons only; otherwise the buttons are not drawn, but the keys still scroll); the `>` at the end of each list row is a mirrored copy of `back` (`MirrorBitmap`), since the theme has no matching one | They match the system look and are not copied into the repository (they are PocketBook artwork). There is no fallback: the names are not public API, and if the theme lacks one it is not drawn (its touch area and keys still work). Touch feedback inverts a disc of screen pixels around the icon while it is pressed (`InvertArea` row by row + `DynamicUpdate`), so it needs no pressed version from the theme. The start screen shown while the list first loads uses the app's own launcher icon (decoded from the embedded BMP), not a theme icon |
@@ -160,26 +191,28 @@ Dependencies go from the bottom up: no module depends on a higher one, only `ui/
 `pbr_http_curl.c` uses libcurl.
 
 ```
-src/common/      utilities: buffer, UTF-8, text, clock, JSON, version
+src/common/      utilities: buffer, UTF-8, text, clock, JSON, SHA-256, version
 src/epub/        EPUB parser: ZIP, XML, CFI, text before the position
 src/position/    reading explorer-3.db through a private read-only copy
 src/app/         verified session + cache (pbr_recap_session), stored recaps
                  (pbr_recap_store), the recap job run in a worker thread
-                 (pbr_recap_job) and registration in the apps menu (pbr_launcher)
+                 (pbr_recap_job), registration in the apps menu (pbr_launcher)
+                 and app updates (pbr_update)
 src/ai/          configuration, Gemini and OpenAI-compatible, retries, libcurl transport
 src/ui/inkview/  screens (recap_screen), pagination (recap_layout), actions
-                 (recap_actions) and menu (recap_menu)
+                 (recap_actions), menu (recap_menu) and updates (recap_update)
 src/main/        InkView entry point
 src/tools/       PC tools: epub_probe, recap_probe
 tests/epub/      PC tests
-tools/           build.sh, test-epub.sh, package-device-test.sh, make_icon.py,
-                 validate_real_epubs.py, config.example.txt
+tools/           build.sh, test-epub.sh, package-device-test.sh, package-release.sh,
+                 make_icon.py, validate_real_epubs.py, config.example.txt
 cmake/           pbr_libs.cmake: libraries shared by the ARM build and the PC tests
 third_party/     miniz
 ```
 
-The **HTTP transport is a function pointer** (`PbrHttpFn`): on the device it is libcurl and in the tests it is a
-test double. That is why the AI layer, the session and the parser are tested on PC with no network or InkView.
+The **HTTP transport is a function pointer** (`PbrHttpFn`, and `PbrDownloadFn` for update downloads): on the
+device it is libcurl and in the tests it is a test double. That is why the AI layer, the session, the parser and
+the updater are tested on PC with no network or InkView.
 
 ### Files on the device
 
@@ -190,7 +223,9 @@ test double. That is why the AI layer, the session and the parser are tested on 
 | `/mnt/ext1/system/storyback/recaps/<book_id>.txt` | stored recaps |
 | `/mnt/ext1/system/storyback/extract.cache` | cache of the last extraction |
 | `/mnt/ext1/system/storyback/consent` | per-service consent to send text |
-| `/mnt/ext1/system/storyback/{recap,recap_ai,launcher}.log` | diagnostics, with no key or book text |
+| `/mnt/ext1/system/storyback/{recap,recap_ai,update,launcher}.log` | diagnostics, with no key or book text |
+| `/mnt/ext1/system/storyback/update.zip.tmp`, `/mnt/ext1/applications/StoryBack.app.tmp` | only while an update installs |
+| `/mnt/ext1/applications/StoryBack.app` | the app itself; replaced by an update (Menu > Check for updates) |
 | `/mnt/ext1/system/config/desktop/view.json` | title and icon in the Applications menu (with backup) |
 
 ## 4. Technical decisions
