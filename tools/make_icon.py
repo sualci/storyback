@@ -8,6 +8,7 @@ Outputs (paths relative to the repository root):
   assets/launcher/storyback_f.bmp   focused icon, 94 px (white glyph on a black disc)
   assets/launcher/preview.png       2x preview of every size, for humans
   src/ui/inkview/storyback_icons.h  every size as C arrays (embedded in the app)
+  docs/images/logo.png              README logo, 256 px (focused style, transparent corners)
 
 Format: 8-bit indexed BMP with a 16-level grey palette, square, in each size
 of the firmware's own app icons (desktop_app_* in the SDK themes): 66 (758x1024),
@@ -27,6 +28,7 @@ import zlib
 
 SIZES = (66, 74, 94, 110, 122)  # icon sizes in pixels, one per theme resolution
 BASE_SIZE = 94  # the design size (and the fallback in the app); others are scaled
+LOGO_SIZE = 256  # README logo (docs/images/logo.png), shown at half size for sharp HiDPI
 GLYPH_W = 106   # width of the space the glyph coordinates below are drawn in
 SS = 4  # supersampling per axis (anti-aliasing)
 LEVELS = 16
@@ -148,6 +150,31 @@ def render(size, focused):
     return out
 
 
+def render_logo(size):
+    """The focused icon for the README: white glyph on a black disc, with a
+    transparent background (grey + alpha rows), so it reads on light and dark
+    pages alike."""
+    c = size / 2
+    gcx, gcy, scale = glyph_fit(size)
+    half = STROKE * size / BASE_SIZE / 2 / scale
+    out = []
+    for py in range(size):
+        row = []
+        for px in range(size):
+            disc = white = 0
+            for sy in range(SS):
+                for sx in range(SS):
+                    x = px + (sx + 0.5) / SS
+                    y = py + (sy + 0.5) / SS
+                    if (x - c) ** 2 + (y - c) ** 2 > c * c:
+                        continue
+                    disc += 1
+                    white += glyph_is_black(gcx + (x - c) / scale, gcy + (y - c) / scale, half)
+            row += [round(white * 255 / disc) if disc else 0, round(disc * 255 / (SS * SS))]
+        out.append(row)
+    return out
+
+
 def bmp_bytes(img):
     h, w = len(img), len(img[0])
     stride = (w + 3) & ~3
@@ -159,12 +186,14 @@ def bmp_bytes(img):
     return header + info + palette + pixels
 
 
-def png_bytes(rows):
+def png_bytes(rows, alpha=False):
+    """8-bit grey PNG; with alpha, each row alternates grey and alpha values."""
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    h, w = len(rows), len(rows[0])
+    h, w = len(rows), len(rows[0]) // (2 if alpha else 1)
     raw = b"".join(b"\0" + bytes(r) for r in rows)
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0)) +
+    return (b"\x89PNG\r\n\x1a\n" +
+            chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 4 if alpha else 0, 0, 0, 0)) +
             chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
@@ -229,7 +258,12 @@ def main():
             f.write(data)
     with open(os.path.join(ROOT, "src", "ui", "inkview", "storyback_icons.h"), "w", newline="\n") as f:
         f.write(c_header(bmps))
-    print("icons: sizes %s, %d bytes -> assets/launcher/, src/ui/inkview/storyback_icons.h"
+    images_dir = os.path.join(ROOT, "docs", "images")
+    os.makedirs(images_dir, exist_ok=True)
+    with open(os.path.join(images_dir, "logo.png"), "wb") as f:
+        f.write(png_bytes(render_logo(LOGO_SIZE), alpha=True))
+    print("icons: sizes %s, %d bytes -> assets/launcher/, src/ui/inkview/storyback_icons.h,"
+          " docs/images/logo.png"
           % (", ".join(str(s) for s in SIZES), sum(len(n) + len(f) for _, (n, f) in bmps)))
 
 

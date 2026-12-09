@@ -1,95 +1,125 @@
-﻿# StoryBack
+<p align="center">
+  <img src="docs/images/logo.png" alt="StoryBack logo" width="128">
+</p>
+
+<h1 align="center">StoryBack</h1>
+
+<p align="center">
+  <b>Where was I? Pick up where your story left off.</b><br>
+  Recover the context of your book and get back to reading, without getting lost or getting spoiled.
+</p>
+
+<p align="center">
+  <a href="https://github.com/sualci/storyback/releases/latest"><img src="https://img.shields.io/github/v/release/sualci/storyback?label=version&color=333" alt="Latest version"></a>
+  <img src="https://img.shields.io/badge/PocketBook-firmware%206.8%2B-333" alt="PocketBook, firmware 6.8 or later">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-333" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <img src="docs/images/recap-summary.png" alt="StoryBack showing a recap of The Adventures of Tom Sawyer up to page 72" width="360">
+</p>
 
 **StoryBack** is a native app for PocketBook e-readers that helps you get back into a book you left half-read.
-It lists the EPUB books you have started and, for the one you pick, asks the AI of your choice (Google Gemini,
-any OpenAI-compatible service, or your own AI running at home) for a recap of
-**what you have read up to your exact position**: the plot so far, the main characters and the scene where
-you stopped. Nothing after your position is ever sent, so the recap cannot spoil what comes next.
-
-The recap is written in the language of the book. The app itself is available in **English and Spanish**: it
-follows the language of the reader, or you can force it with `language=en` / `language=es` in `config.txt`.
+It asks the AI of your choice for a recap of **what you have read up to your exact position**, and nothing
+after it, so the recap cannot spoil what comes next. The app is available in English and Spanish.
 
 Version 1.0.0 — see [CHANGELOG.md](CHANGELOG.md).
 
-## Features
+## How it works
 
-- **Books in progress** list: the EPUB books you have started and not finished, with cover, author and progress.
-- **Spoiler-free recaps**: the text before your position is taken from the EPUB itself, using the exact
-  position (EPUB CFI) saved by the PocketBook reader. If that position cannot be verified, nothing is sent.
-- **Saved recaps**: a recap is kept on the reader and shown again, without any connection. After you read
-  further it stays on screen, with the page it reaches and an **Update recap** button. It is deleted when you
-  finish the book or remove it from the reader.
-- **Recaps in the background**: while a recap is being created you can go back to the list or open other
-  books; a notice tells you when it is ready.
-- **Bring your own AI**: you choose the service, the model and the token in `config.txt`. Requests go straight
-  from the reader to that service; there is no StoryBack server.
-- Works with UTF-8, UTF-16 and Latin-1/Windows-1252 EPUBs, and any alphabet the reader can display.
-- Follows the reader's dark mode.
-- Custom icon and name in the reader's Applications menu.
+<table>
+  <tr>
+    <th width="33%">1. Pick a book</th>
+    <th width="33%">2. Only what you've read</th>
+    <th width="33%">3. Get your recap</th>
+  </tr>
+  <tr valign="top">
+    <td>Choose one of the books you have started.</td>
+    <td>StoryBack takes the text up to your exact reading position. Nothing after it.</td>
+    <td>Your AI sums it up: the plot so far, the main characters and the scene where you stopped.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/books-in-progress.png" alt="List of books in progress, with cover and progress"></td>
+    <td><img src="docs/images/create-recap.png" alt="Book screen with the Create recap button"></td>
+    <td><img src="docs/images/recap-where-you-left-off.png" alt="Recap with the characters and where you left off"></td>
+  </tr>
+</table>
 
-## Requirements
+## Screenshots
 
-- A PocketBook with firmware 6.8 or later. Developed and tested on the **PocketBook Verse Pro Color (B300)**.
-  The interface adapts to the screen size, and the same app loads against the libraries of the monochrome
-  models' SDK (B288), so other models such as the Verse, Verse Lite and Verse Pro should work too, but they
-  have not been tried on a real device.
-- An AI service and, usually, an API key: for example a free Google Gemini key from
-  [aistudio.google.com/apikey](https://aistudio.google.com/apikey) or a free OpenRouter key from
-  [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) (free tiers have usage limits), another
-  OpenAI-compatible service, or a local server such as Ollama (no key needed). See [Configuration](#configuration).
-- Wi-Fi on the reader when creating a recap.
+<table>
+  <tr>
+    <th>In the Applications menu</th>
+    <th>Created in the background</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/applications-menu.png" alt="StoryBack with its own icon in the reader's Applications menu" width="280"></td>
+    <td><img src="docs/images/creating-recap.png" alt="A recap being created while you keep using the reader" width="280"></td>
+  </tr>
+</table>
+
+## Why StoryBack
+
+- **No spoilers.** Only what you have already read is sent, cut at the exact position saved by the reader.
+  If that position cannot be verified, nothing is sent.
+- **In the language of the book.** The recap is written in the book's own language.
+- **Your AI, your choice.** Google Gemini (free tier), any OpenAI-compatible service, or your own AI at home
+  (Ollama, LM Studio...).
+- **No server, no account, no telemetry.** Everything happens between your reader and your AI.
+- **Saved recaps.** Read them again offline, and update them with one tap after you read further.
 
 ## Installation
 
-1. Connect the reader to your computer with USB and accept the data-transfer prompt on the reader.
-2. Copy `StoryBack.app` into the `applications` folder of the reader.
-3. Eject the reader safely and open **StoryBack** from the Applications menu once.
-4. Restart the reader so the Applications menu shows the StoryBack icon and name.
+> **You need** a PocketBook with firmware 6.8 or later, Wi-Fi and an AI service. StoryBack is developed and
+> tested on the **PocketBook Verse Pro Color**. Other models (Verse, Verse Lite, Verse Pro...) should work too,
+> but have not been tried on a real device.
 
-To uninstall, delete `applications/StoryBack.app`, `applications/icons/storyback*.bmp`, the
-`system/storyback` folder and the `U_storyback` entry of `system/config/desktop/view.json` (StoryBack saved the
-original as `view.json.storyback-backup`).
+1. **Download** the latest `StoryBack.app` from [Releases](https://github.com/sualci/storyback/releases/latest).
+2. **Copy it to the reader.** Connect the PocketBook to your computer with USB, accept the data-transfer prompt
+   on the reader, and copy `StoryBack.app` into its `applications` folder.
+3. **Set up your AI.** Create your own key, for example a free Gemini key at
+   [aistudio.google.com/apikey](https://aistudio.google.com/apikey), and paste it after `api_key=` in the file
+   `system/storyback/config.txt` on the reader:
+
+   ```
+   provider=gemini
+   api_key=YOUR_KEY
+   model=gemini-flash-latest
+   ```
+
+   No `config.txt` yet? Take [`tools/config.example.txt`](tools/config.example.txt), rename it to `config.txt`
+   and copy it to `system/storyback/` (create the `storyback` folder if needed). Or open StoryBack, tap
+   **Menu > AI settings** and it creates the file for you.
+4. **Eject** the reader safely.
+5. **Open StoryBack** from the Applications menu. After you open it once and restart the reader, it shows its
+   own icon and name there, next to your other apps.
+
+Other AI services and every option: see [Configuration](#configuration).
+
+<details>
+<summary>Uninstall</summary>
+
+Delete `applications/StoryBack.app`, `applications/icons/storyback*.bmp`, the `system/storyback` folder and the
+`U_storyback` entry of `system/config/desktop/view.json` (StoryBack saved the original as
+`view.json.storyback-backup`).
+
+</details>
 
 ## Configuration
 
 StoryBack has no settings screen for the AI: typing a token on an e-ink keyboard is awkward, so everything is
-in one text file on the reader, `config.txt`.
-
-### 1. Get the example file
-
-Take [`tools/config.example.txt`](tools/config.example.txt) from this repository (open it and use **Download
-raw file**) and rename it to `config.txt`. It lists every setting with comments.
-
-You can also let the reader create it: open **Menu > AI settings** once and StoryBack writes the same example
-to the right place and tells you where it is.
-
-### 2. Put it on the reader
-
-1. Connect the reader to your computer with USB and accept the data-transfer prompt on the reader.
-2. In the reader's internal storage, open the `system` folder and create a `storyback` folder inside it if it
-   is not there yet.
-3. Copy `config.txt` there, so that it ends up as **`system/storyback/config.txt`** (on the reader itself:
-   `/mnt/ext1/system/storyback/config.txt`).
-4. Edit it with any plain-text editor (Notepad, TextEdit...) using one of the examples below, save it, and
-   eject the reader safely.
-
+in one text file on the reader, **`system/storyback/config.txt`** (on the reader itself:
+`/mnt/ext1/system/storyback/config.txt`). Edit it with any plain-text editor (Notepad, TextEdit...).
 Lines are `key=value`; lines starting with `#` are ignored. Your key is never written to the logs.
+[`tools/config.example.txt`](tools/config.example.txt) lists every setting with comments.
 
-### 3. Choose your AI: two free examples
+### Other AI services
 
-**Google Gemini** (free tier, with daily limits)
+**Google Gemini** (free tier, with daily limits) is set up as in [Installation](#installation): sign in at
+[aistudio.google.com/apikey](https://aistudio.google.com/apikey) and choose **Create API key**.
 
-1. Sign in with a Google account at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and
-   choose **Create API key**.
-2. Paste the key in `config.txt`:
-
-```
-provider=gemini
-api_key=PASTE_YOUR_API_KEY_HERE
-model=gemini-flash-latest
-```
-
-**OpenRouter** (free models)
+<details>
+<summary><b>OpenRouter</b> (free models)</summary>
 
 1. Create an account at [openrouter.ai](https://openrouter.ai) and create a key at
    [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys).
@@ -112,15 +142,22 @@ change from one to the next; free models often accept less text, hence `max_char
 The last four lines are optional: `language=es` shows the app in Spanish (leave it out to follow the reader's
 language), and the rest are explained in the table below.
 
-**Other services.** `provider=openai` works with any OpenAI-compatible service (OpenAI, Groq, LM Studio,
-llama.cpp...): set `endpoint` to its base URL. For your own AI at home, use `http://` and your computer's
-address; no key is needed:
+</details>
+
+<details>
+<summary><b>Any OpenAI-compatible service, or your own AI at home</b></summary>
+
+`provider=openai` works with any OpenAI-compatible service (OpenAI, Groq, LM Studio, llama.cpp...): set
+`endpoint` to its base URL. For your own AI at home, use `http://` and your computer's address; no key is
+needed:
 
 ```
 provider=openai
 endpoint=http://192.168.1.50:11434/v1
 model=llama3.1:8b
 ```
+
+</details>
 
 Whichever service you choose, its own terms apply to what you send (see [Legal notice](#legal-notice)).
 
@@ -143,18 +180,19 @@ Whichever service you choose, its own terms apply to what you send (see [Legal n
 ## Usage
 
 1. The start screen lists the books you have started and not finished (at least 5 pages read), up to the 30 most
-   recently opened. The list is reloaded every time
-   you come back to StoryBack; tap the refresh button (top right) to reload it at any other time.
-2. Tap a book. Its strip shows the cover, progress and last reading date.
-3. Tap **Create recap**. If the AI is not set up yet, StoryBack tells you where to do it (see Configuration). The first time, it asks for your consent to send the text to your AI service.
-4. The recap appears below the book strip. Turn pages with the arrows, the page keys, or by tapping the left or
-   right half of the text.
+   recently opened. Tap the refresh button (top right) to reload it.
+2. Tap a book, then **Create recap**. The first time, StoryBack asks for your consent to send the text to your
+   AI service.
+3. Turn the recap's pages with the arrows, the page keys, or by tapping the left or right half of the text.
+   The recap is saved until you finish the book or remove it; after you read further, **Update recap** brings it
+   up to date.
 
-The menu also has **Delete saved recaps** (frees space) and **About**.
+The menu also has **Delete saved recaps** and **About**. StoryBack reads UTF-8, UTF-16
+and Latin-1 EPUBs, and follows the reader's dark mode.
 
 If something fails, the screen says why and what to do (no Wi-Fi, invalid key, quota, unsupported EPUB...).
-The logs `system/storyback/recap.log`, `recap_ai.log` and `launcher.log` help with problems; they never contain
-the API key or the book text.
+The logs `system/storyback/recap.log`, `recap_ai.log` and `launcher.log` help with problems; they
+never contain the API key or the book text.
 
 ## Privacy
 
@@ -207,9 +245,11 @@ From Windows PowerShell, prefix the commands with `wsl -d Ubuntu-24.04 --`.
 - `tools/check-abi.sh <sysroot>` checks that the built app finds every library and symbol it needs in another
   SDK's sysroot (for example SDK-B288 for the monochrome models; see [docs/BUILD.md](docs/BUILD.md)).
 - `python3 tools/make_icon.py` regenerates the launcher icon (`assets/launcher/`,
-  `src/ui/inkview/storyback_icons.h`). The icons inside the app come from the reader's own theme.
+  `src/ui/inkview/storyback_icons.h`) and the README logo (`docs/images/logo.png`). The icons inside the app come
+  from the reader's own theme.
 
-### Libraries
+<details>
+<summary><b>Libraries</b></summary>
 
 | Library | Source | Used for |
 |---|---|---|
@@ -221,7 +261,10 @@ From Windows PowerShell, prefix the commands with `wsl -d Ubuntu-24.04 --`.
 
 Everything else (XML/XHTML and EPUB CFI parsing, JSON, UTF-8 handling) is plain C99 in this repository.
 
-### Project layout
+</details>
+
+<details>
+<summary><b>Project layout</b></summary>
 
 ```
 src/common/      shared utilities (buffer, UTF-8, text, clock, JSON, version)
@@ -234,5 +277,8 @@ src/main/        InkView entry point
 src/tools/       PC tools (epub_probe, recap_probe)
 tests/epub/      PC tests
 tools/           build, packaging, icon and analysis scripts
-docs/            ARCHITECTURE.md (end-to-end flow, technical decisions) and BUILD.md (SDK setup), in Spanish
+docs/            ARCHITECTURE.md (end-to-end flow, technical decisions) and BUILD.md (SDK setup), in Spanish;
+                 images/ holds the README screenshots and logo
 ```
+
+</details>
