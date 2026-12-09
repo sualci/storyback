@@ -279,8 +279,9 @@ static void draw_splash(recap_screen *s, const char *msg)
 void recap_busy(recap_screen *s, const char *msg)
 {
     /* Nothing of ours on screen yet (the launcher or another app was): clean it. */
-    const int full = !s->busy && !s->list_loaded;
+    const int full = s->needs_full;
 
+    s->needs_full = 0;
     s->busy = msg;
     clear_screen(s);
     if (!s->list_loaded) {
@@ -709,10 +710,11 @@ void recap_redraw(recap_screen *s, int full)
         case VIEW_BOOK: draw_book(s); break;
     }
     DrawPanel(NULL, "", NULL, -1); /* firmware status bar: clock, battery, Wi-Fi */
-    if (full)
+    if (full || s->needs_full)
         FullUpdate();
     else
         SoftUpdate();
+    s->needs_full = 0;
     show_pending_notice(s);
 }
 
@@ -734,7 +736,7 @@ static void dialog_closed(int button)
     if (!s) return;
     s->modal = 0;
     if (handler) handler(s, button);
-    else recap_redraw(s, 1);
+    else recap_redraw(s, 0);
 }
 
 void recap_dialog(recap_screen *s, int icon, const char *title, const char *text, const char *button1,
@@ -775,7 +777,7 @@ void recap_notice(recap_screen *s, int icon, const char *title, const char *text
 void recap_finish(recap_screen *s)
 {
     s->busy = NULL;
-    recap_redraw(s, 1);
+    recap_redraw(s, 0);
 }
 
 /* ---------- lifecycle ---------- */
@@ -788,6 +790,7 @@ void recap_screen_init(recap_screen *s)
 
     memset(s, 0, sizeof *s);
     s->selected = -1;
+    s->needs_full = 1; /* the launcher is on screen */
     /* Follow the reader's dark mode like the firmware's own apps: the firmware
      * then inverts the whole screen (backgrounds, text, theme icons). Only the
      * covers need care, see draw_cover(). */
@@ -872,12 +875,19 @@ void recap_screen_show(recap_screen *s)
 {
     if (s->busy) return;
     if (!s->list_loaded) load_list(s);
-    recap_redraw(s, 1);
+    recap_redraw(s, 0);
+}
+
+void recap_screen_inversion_changed(recap_screen *s)
+{
+    s->needs_full = 1; /* every pixel changes: a flash leaves no ghost */
+    recap_screen_show(s);
 }
 
 void recap_screen_background(recap_screen *s)
 {
     s->in_background = 1;
+    s->needs_full = 1; /* another app takes the screen */
 }
 
 /* The firmware keeps the app running when the reader opens another one, and
@@ -893,7 +903,7 @@ void recap_screen_foreground(recap_screen *s)
     s->in_background = 0;
     if (s->view == VIEW_BOOK && b && recap_job_for(s, b->book_id)) {
         s->list_stale = 1; /* not now: the open book points into the list */
-        recap_redraw(s, 1);
+        recap_redraw(s, 0);
         return;
     }
     free_cover(s);
@@ -928,7 +938,7 @@ static void leave_now(recap_screen *s)
 static void exit_confirmed(recap_screen *s, int button)
 {
     if (button == 1) leave_now(s);
-    else recap_redraw(s, 1);
+    else recap_redraw(s, 0);
 }
 
 /* Closing ends the process, and a recap still being created with it: ask first. */
@@ -1075,7 +1085,7 @@ static int tap(recap_screen *s, int x, int y)
         case VIEW_LIST:
             if (in_rect(&s->refresh_button, x, y)) {
                 load_list(s);
-                recap_redraw(s, 1);
+                recap_redraw(s, 0);
                 return 1;
             }
             /* A hidden button leaves the row below it tappable. */

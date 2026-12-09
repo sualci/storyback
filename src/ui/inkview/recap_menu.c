@@ -14,13 +14,13 @@ enum { MENU_AI = 1, MENU_TEST, MENU_DELETE, MENU_ABOUT };
 /* Short confirmation that closes by itself. */
 static void notify(recap_screen *s, const char *title, const char *text)
 {
-    recap_redraw(s, 1);
+    recap_redraw(s, 0);
     Message(ICON_INFORMATION, title, text, 3000);
 }
 
 static void warn(recap_screen *s, const char *title, const char *text)
 {
-    recap_redraw(s, 1);
+    recap_redraw(s, 0);
     recap_dialog(s, ICON_WARNING, title, text, "OK", NULL, NULL);
 }
 
@@ -29,7 +29,7 @@ static void delete_confirmed(recap_screen *s, int button)
     static char msg[160];
     int n;
     if (button != 1) {
-        recap_redraw(s, 1);
+        recap_redraw(s, 0);
         return;
     }
     n = pbr_recap_store_clear(RECAP_STORE_DIR);
@@ -59,7 +59,7 @@ static void main_selected(recap_screen *s, int index)
             snprintf(about_title, sizeof about_title, pbr_tr(PBR_S_MENU_ABOUT), STORYBACK_NAME);
             recap_dialog(s, ICON_INFORMATION, about_title, about, "OK", NULL, NULL);
             return;
-        default: recap_redraw(s, 1); return;
+        default: recap_redraw(s, 0); return;
     }
 }
 

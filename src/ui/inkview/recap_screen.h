@@ -90,6 +90,10 @@ typedef struct {
     ibitmap *icon_up, *icon_down;     /* small "^" and "v" of the list; ours, rotated icon_prev */
     recap_view view;
     const char *busy;          /* status text while working, NULL when idle */
+    /* The screen shows something not ours (the launcher, another app) or every
+     * pixel changed (dark mode switched): the next repaint flashes to leave no
+     * ghost. Every other repaint is a soft (non-flashing) update. */
+    int needs_full;
 
     /* layout, shared by every screen */
     recap_rect header;
@@ -158,6 +162,9 @@ typedef struct {
 
 void recap_screen_init(recap_screen *s);
 void recap_screen_show(recap_screen *s);
+/* Dark mode switched on or off: repaints with a flash (covers are drawn the
+ * other way round). */
+void recap_screen_inversion_changed(recap_screen *s);
 void recap_screen_background(recap_screen *s);
 void recap_screen_foreground(recap_screen *s);
 int recap_screen_pointer_down(recap_screen *s, int x, int y);

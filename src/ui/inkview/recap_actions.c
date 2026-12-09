@@ -401,7 +401,7 @@ static void show_job_result(recap_screen *s, int ok, int stored, const char *tit
         s->state = RECAP_NONE;
     }
     /* A dialog or busy screen is in front: it repaints when it closes. */
-    if (recap_screen_is_ours(s)) recap_redraw(s, 1);
+    if (recap_screen_is_ours(s)) recap_redraw(s, 0);
 }
 
 /* Main thread, once the worker has ended: logs, cache, saved recap, and the
@@ -551,7 +551,7 @@ static void consent_handler(recap_screen *s, int button)
     char host[128];
     FILE *f;
     if (button != 1) {
-        recap_redraw(s, 1); /* back to the book, nothing sent */
+        recap_redraw(s, 0); /* back to the book, nothing sent */
         return;
     }
     pbr_ai_config_load(&cfg, RECAP_CONFIG_FILE);

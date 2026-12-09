@@ -22,6 +22,9 @@ const PbrBookPosition *recap_selected_book(const recap_screen *s);
 /* "Working..." message below the header (on the start screen while the list
  * loads on entering the app); input is ignored until recap_finish(). */
 void recap_busy(recap_screen *s, const char *msg);
+/* Repaints the current view. E-ink flashes only when `full` is set or the
+ * screen was not ours (s->needs_full); otherwise a soft update, so moving
+ * around the app (list, book, closing menus and dialogs) never flashes. */
 void recap_redraw(recap_screen *s, int full);
 /* Leaves the busy state and repaints the current view. */
 void recap_finish(recap_screen *s);

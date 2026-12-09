@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- Less flashing: opening a book, going back to the list, refreshing it and closing menus or dialogs now repaint
+  without the black e-ink flash. The screen only flashes when StoryBack opens or comes back from another app,
+  and when dark mode is switched.
+
 ## [1.0.0] - 2026-12-08
 
 First release.
