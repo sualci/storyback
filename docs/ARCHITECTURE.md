@@ -35,7 +35,9 @@ It discards:
 
 It stops at 30 books (`RECAP_MAX_BOOKS`); covers are only extracted for the rows on screen. The result feeds the
 "Books in progress" screen: cover, title, author and progress bar. Covers are extracted by
-the firmware itself with InkView's `GetBookCover()`, so there is no custom extractor.
+the firmware itself with InkView's `GetBookCover()`, so there is no custom extractor. On a colour screen (canvas
+of 24 or more bits per pixel) they are requested in colour with `GetBookCoverEx(..., kFmtRGB24)`; other screens
+get the 8-bit grey covers.
 
 **The firmware database is never opened by SQLite directly.** Its bytes (and those of the `-wal`) are copied with
 plain file I/O to a private temporary directory, and queries run on that copy with `PRAGMA query_only=ON` and

@@ -319,14 +319,24 @@ static int list_shown_end(const recap_screen *s)
     return end < s->book_count ? end : s->book_count;
 }
 
+/* Firmware cover extraction (same engine as the library view); freed with
+ * free(). InkView has no "is colour" call, so this goes by the screen canvas:
+ * 24/32 bits per pixel (colour) gets RGB24 covers, anything else 8-bit grey
+ * as before. */
+static ibitmap *load_cover(const char *path, int w, int h)
+{
+    const icanvas *c = GetCanvas();
+    if (c && c->depth >= 24) return GetBookCoverEx(path, w, h, kFmtRGB24);
+    return GetBookCover(path, w, h);
+}
+
 static void load_visible_thumbs(recap_screen *s)
 {
     int i;
     for (i = s->list_first; i < list_shown_end(s); i++) {
         if (s->thumb_tried[i]) continue;
         s->thumb_tried[i] = 1;
-        /* Firmware cover extraction (same engine as the library view). */
-        s->thumbs[i] = GetBookCover(s->books[i].path, px(s, THUMB_W), px(s, THUMB_H));
+        s->thumbs[i] = load_cover(s->books[i].path, px(s, THUMB_W), px(s, THUMB_H));
     }
 }
 
@@ -526,7 +536,7 @@ static void open_book(recap_screen *s, int index)
 {
     s->selected = index;
     free_cover(s);
-    s->cover = GetBookCover(s->books[index].path, px(s, COVER_W), s->strip.h - 2 * px(s, STRIP_PAD));
+    s->cover = load_cover(s->books[index].path, px(s, COVER_W), s->strip.h - 2 * px(s, STRIP_PAD));
     s->state = RECAP_NONE;
     s->page = s->page_count = 0;
     s->view = VIEW_BOOK;

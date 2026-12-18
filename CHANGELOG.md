@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- On colour readers (such as the Verse Pro Color) book covers are shown in colour, in the list and on the book's
+  page. Black-and-white readers show them in grey as before.
+
 ## [1.1.0] - 2026-12-09
 
 Coming from 1.0.0, install this version by hand (copy `StoryBack.app` as in the README); from now on, later
