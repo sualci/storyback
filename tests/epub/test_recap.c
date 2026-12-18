@@ -688,6 +688,7 @@ static void test_store(void)
     memset(&info, 0, sizeof info);
     CHECK(pbr_recap_store_load_latest(dir, &later, buf, sizeof buf, &info) == 1);
     CHECK(info.current == 0 && info.cpage == 5 && info.npage == 40 && info.created > 0);
+    CHECK(strcmp(info.position, CFI_OK) == 0); /* what an update starts from */
     CHECK(strcmp(buf, "RESUMEN\nTexto.\n") == 0);
     CHECK(pbr_recap_store_load_latest(dir, &b, NULL, 0, &info) == 1 && info.current == 1);
     /* Went back before it: never shown, it would tell what comes next. */
@@ -781,7 +782,7 @@ static void test_store(void)
 typedef struct {
   int calls;
   long status;          /* HTTP status to answer */
-  char sent[4096];      /* request body seen */
+  char sent[8192];      /* request body seen */
 } JobFake;
 
 /* A Gemini generateContent answer whose text part is the recap JSON. */
@@ -875,6 +876,78 @@ static void test_job(void)
   pbr_recap_job_clear(&j);
 }
 
+/* The reader went on from CFI_OK to "FUTURO2|": the recap saved at CFI_OK is
+ * updated with only the text in between. */
+#define CFI_LATER "pbr:/webkit?##epubcfi(/6/4!/4/6/1:7)"
+#define EARLIER_RECAP "SUMMARY\nAna antes.\n\nWHERE YOU LEFT OFF\nCapitulo dos.\n\n(Sent 1 KB of read text.)\n"
+
+static void job_setup_update(PbrRecapJob *j, JobFake *f, const PbrBookPosition *b, const char *earlier)
+{
+  job_setup(j, f, b);
+  snprintf(j->earlier_recap, sizeof j->earlier_recap, "%s", EARLIER_RECAP);
+  snprintf(j->earlier_position, sizeof j->earlier_position, "%s", earlier);
+}
+
+/* A full recap was sent instead: all the text read, no earlier recap. */
+static int sent_full(const JobFake *f)
+{
+  return f->calls == 1 && contains(f->sent, "Primer capitulo") && !contains(f->sent, "EARLIER RECAP") &&
+         !contains(f->sent, "Ana antes.");
+}
+
+static void test_job_update(void)
+{
+  const char *db = path_in("explorer-3.db");
+  PbrBookPosition list[4];
+  size_t n = 0;
+  static PbrRecapJob j;
+  JobFake f;
+
+  write_db(CFI_LATER, 5000);
+  CHECK_POS(PBR_POS_OK, pbr_position_recent(db, g_dir, list, 4, &n));
+  CHECK(n >= 1 && strcmp(list[0].position, CFI_LATER) == 0);
+  if (n < 1) return;
+
+  /* Verified prefix: the earlier recap and only the new text, nothing after the position. */
+  job_setup_update(&j, &f, &list[0], CFI_OK);
+  CHECK(pbr_recap_job_run(&j) == 1);
+  CHECK(j.ai.incremental == 1 && f.calls == 1);
+  CHECK(contains(f.sent, "EARLIER RECAP") && contains(f.sent, "Ana antes.") && !contains(f.sent, "Sent 1 KB"));
+  CHECK(contains(f.sent, "<<<TEXT READ\\nFUTURO1 resto.\\nFUTURO2\\nEND OF TEXT READ>>>"));
+  CHECK(!contains(f.sent, "Primer capitulo") && !contains(f.sent, "hasta aqui")); /* already in the recap */
+  CHECK(!contains(f.sent, "parrafo siguiente") && !contains(f.sent, "FUTURO3"));  /* not read yet */
+  CHECK(j.ai.sent_bytes == strlen("FUTURO1 resto.\nFUTURO2"));
+  CHECK(contains(j.recap, "Ana lee.") && contains(j.recap, "Earlier recap updated"));
+  pbr_recap_job_clear(&j);
+
+  /* Earlier position after the current one (went back): never sent, full recap. */
+  job_setup_update(&j, &f, &list[0], "pbr:/webkit?##epubcfi(/6/6!/4/2/1:7)");
+  CHECK(pbr_recap_job_run(&j) == 1 && j.ai.incremental == 0 && sent_full(&f));
+  CHECK(!contains(f.sent, "FUTURO3") && !contains(f.sent, "parrafo siguiente"));
+  pbr_recap_job_clear(&j);
+
+  /* Earlier position that cannot be resolved, or the same as now: full recap. */
+  job_setup_update(&j, &f, &list[0], "pbr:/webkit?##epubcfi(/6/4!/4/4/1:999)");
+  CHECK(pbr_recap_job_run(&j) == 1 && j.ai.incremental == 0 && sent_full(&f));
+  pbr_recap_job_clear(&j);
+  job_setup_update(&j, &f, &list[0], CFI_LATER);
+  CHECK(pbr_recap_job_run(&j) == 1 && j.ai.incremental == 0 && sent_full(&f));
+  pbr_recap_job_clear(&j);
+
+  /* An earlier recap with nothing but notes: full recap. */
+  job_setup_update(&j, &f, &list[0], CFI_OK);
+  snprintf(j.earlier_recap, sizeof j.earlier_recap, "(Sent 1 KB of read text.)\n");
+  CHECK(pbr_recap_job_run(&j) == 1 && j.ai.incremental == 0 && sent_full(&f));
+  pbr_recap_job_clear(&j);
+
+  /* Read more than max_chars since: a full recap (of the final part) instead. */
+  job_setup_update(&j, &f, &list[0], CFI_OK);
+  j.cfg.max_chars = 10;
+  CHECK(pbr_recap_job_run(&j) == 1 && j.ai.incremental == 0 && !contains(f.sent, "EARLIER RECAP"));
+  CHECK(j.ai.sent_truncated == 1);
+  pbr_recap_job_clear(&j);
+}
+
 /* For every offset of the target text node, the extracted text ends exactly at
  * the offset: nothing after the CFI ever appears. */
 static void test_anti_spoiler_sweep(void)
@@ -945,6 +1018,7 @@ int main(int argc, char **argv)
   test_book_states();
   test_store();
   test_job();
+  test_job_update();
 
   {
     /* Leave nothing behind (only files created by this program). */

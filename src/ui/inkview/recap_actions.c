@@ -92,8 +92,8 @@ static void write_ai_log(const PbrAiConfig *cfg, const PbrCurlCtx *cc, const cha
             (unsigned long)cfg->max_chars, cfg->ca_file[0] ? cfg->ca_file : "(default)",
             cc->curl_version[0] ? cc->curl_version : "?");
     if (r)
-        fprintf(f, "  status=%s http=%ld attempts=%d sent=%lu bytes%s tokens=%ld/%ld\n  detail=%s\n",
-                pbr_ai_status_string(r->status), r->http_status, r->attempts,
+        fprintf(f, "  status=%s mode=%s http=%ld attempts=%d sent=%lu bytes%s tokens=%ld/%ld\n  detail=%s\n",
+                pbr_ai_status_string(r->status), r->incremental ? "update" : "full", r->http_status, r->attempts,
                 (unsigned long)r->sent_bytes, r->sent_truncated ? " (final part only)" : "",
                 r->prompt_tokens, r->output_tokens, r->message[0] ? r->message : "-");
     if (extra) fprintf(f, "  %s\n", extra);
@@ -426,6 +426,7 @@ static void show_job_result(recap_screen *s, int ok, int stored, const char *tit
     } else if (strcmp(b->position, j->book.position) == 0) {
         /* Could not be saved: shown once, for this exact position only. */
         PbrRecapStoreInfo info;
+        memset(&info, 0, sizeof info);
         snprintf(s->recap, sizeof s->recap, "%s", j->recap);
         info.created = (long long)time(NULL);
         info.current = 1;
@@ -492,11 +493,21 @@ static void start_recap(recap_screen *s)
 {
     const PbrBookPosition *b = recap_selected_book(s);
     PbrRecapJob *j = &s->job;
+    PbrRecapStoreInfo info;
     char err[300];
 
     if (!b || s->job_active) return;
     pbr_recap_job_reset(j);
     j->book = *b;
+    /* A recap of an earlier position is updated with what was read since
+     * (the job verifies it and falls back to a full recap otherwise). Read
+     * again from the store: after a failed update the screen shows the error. */
+    j->earlier_position[0] = 0;
+    if (!pbr_recap_store_load_latest(RECAP_STORE_DIR, b, j->earlier_recap, sizeof j->earlier_recap, &info) ||
+        info.current)
+        j->earlier_recap[0] = 0;
+    else
+        snprintf(j->earlier_position, sizeof j->earlier_position, "%s", info.position);
     pbr_ai_config_load(&j->cfg, RECAP_CONFIG_FILE);
     make_transport(&j->cfg, &s->job_curl, &j->transport);
     j->session = s->session;

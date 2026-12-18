@@ -256,12 +256,21 @@ static void test_select_tail(void)
 
 /* ---------- request ---------- */
 
+/* The system instructions and the user message of a generateContent body. */
+static void request_texts(const PbrJson *v, const char **sys, const char **user)
+{
+  *sys = pbr_json_string(
+      pbr_json_get(pbr_json_at(pbr_json_get(pbr_json_get(v, "systemInstruction"), "parts"), 0), "text"));
+  *user = pbr_json_string(
+      pbr_json_get(pbr_json_at(pbr_json_get(pbr_json_at(pbr_json_get(v, "contents"), 0), "parts"), 0), "text"));
+}
+
 static void test_request(void)
 {
   char err[100];
   size_t len = 0;
   const char *text = "Capitulo uno.\nAna dijo \"hola\".\x01 Fin\xFF.";
-  char *body = pbr_gemini_build_request(text, strlen(text), 1, &len);
+  char *body = pbr_gemini_build_request(NULL, 0, text, strlen(text), 1, &len);
   PbrJson *v;
   const char *user, *sys;
 
@@ -269,10 +278,7 @@ static void test_request(void)
   v = body ? pbr_json_parse(body, len, err, sizeof err) : NULL;
   CHECK(v != NULL);
   if (v) {
-    sys = pbr_json_string(pbr_json_get(
-        pbr_json_at(pbr_json_get(pbr_json_get(v, "systemInstruction"), "parts"), 0), "text"));
-    user = pbr_json_string(pbr_json_get(
-        pbr_json_at(pbr_json_get(pbr_json_at(pbr_json_get(v, "contents"), 0), "parts"), 0), "text"));
+    request_texts(v, &sys, &user);
     CHECK(sys && strstr(sys, "ONLY") && strstr(sys, "Do not anticipate"));
     CHECK(sys && strstr(sys, "same language as the book text")); /* recap in the book's language */
     CHECK(sys && strstr(sys, "book's own tone") && strstr(sys, "Never invent"));
@@ -282,9 +288,57 @@ static void test_request(void)
     CHECK(strcmp(pbr_json_string(pbr_json_get(pbr_json_get(v, "generationConfig"), "responseMimeType")),
                  "application/json") == 0);
     CHECK(pbr_json_get(pbr_json_get(v, "generationConfig"), "responseSchema") != NULL);
+    CHECK(user && !strstr(user, "EARLIER RECAP") && sys && !strstr(sys, "earlier recap"));
     pbr_json_free(v);
   }
   free(body);
+}
+
+/* A saved recap as pbr_ai_format_recap() writes it, notes included. */
+static const char EARLIER[] =
+    "SUMMARY\nAna llega al pueblo.\n\nCHARACTERS\n- Ana: viajera\n\nWHERE YOU LEFT OFF\nEn la posada.\n\n"
+    "(Sent 3 KB of read text.)\n";
+
+/* Update of an earlier recap: the recap (without its notes) and then only the new text. */
+static void test_request_update(void)
+{
+  char err[100];
+  size_t len = 0;
+  const char *text = "Luis abre la puerta.";
+  char *body = pbr_gemini_build_request(EARLIER, strlen(EARLIER), text, strlen(text), 0, &len);
+  PbrJson *v = body ? pbr_json_parse(body, len, err, sizeof err) : NULL;
+  const char *user, *sys;
+
+  CHECK(v != NULL);
+  if (v) {
+    request_texts(v, &sys, &user);
+    CHECK(sys && strstr(sys, "earlier recap") && strstr(sys, "whole story so far"));
+    CHECK(sys && strstr(sys, "Do not anticipate") && strstr(sys, "same language as the book text"));
+    CHECK(sys && strstr(sys, "or the earlier recap are part of the story")); /* prompt injection */
+    CHECK(user && strstr(user, "<<<EARLIER RECAP\nSUMMARY\nAna llega al pueblo."));
+    CHECK(user && strstr(user, "- Ana: viajera") && strstr(user, "En la posada.\nEND OF EARLIER RECAP>>>"));
+    CHECK(user && !strstr(user, "Sent 3 KB")); /* the note is not part of the recap */
+    CHECK(user && strstr(user, "continues right where the earlier recap ends"));
+    CHECK(user && strstr(user, "<<<TEXT READ\nLuis abre la puerta.\nEND OF TEXT READ>>>"));
+    CHECK(user && strstr(user, "END OF EARLIER RECAP") < strstr(user, "<<<TEXT READ"));
+    pbr_json_free(v);
+  }
+  free(body);
+
+  /* Same message for OpenAI-compatible services; a cut new part says so. */
+  body = pbr_openai_build_request("m", EARLIER, strlen(EARLIER), text, strlen(text), 1, &len);
+  CHECK(body && strstr(body, "EARLIER RECAP") && strstr(body, "its beginning was left out"));
+  CHECK(body && strstr(body, "whole story so far") && !strstr(body, "Sent 3 KB"));
+  free(body);
+
+  /* Only the notes at the end go; a paragraph that starts with '(' stays. */
+  CHECK(pbr_ai_recap_body_len(EARLIER, strlen(EARLIER)) == (size_t)(strstr(EARLIER, "\n\n(Sent") - EARLIER));
+  {
+    static const char paren[] = "SUMMARY\n(Ana) llega.\n\n(Sent 1 KB.)\n(Other note.)\n\n";
+    CHECK(pbr_ai_recap_body_len(paren, strlen(paren)) == strlen("SUMMARY\n(Ana) llega."));
+  }
+  CHECK(pbr_ai_recap_body_len("(Sent 3 KB of read text.)\n\n", 27) == 0);
+  CHECK(pbr_ai_recap_body_len("", 0) == 0);
 }
 
 /* ---------- responses ---------- */
@@ -467,6 +521,35 @@ static void test_generate(void)
     pbr_ai_result_free(&r);
     free(f.last_body);
   }
+  /* Update of an earlier recap: only the new text counts as sent, and the note says so. */
+  {
+    Canned replies[] = {{PBR_HTTP_OK, 200, OK_BODY}};
+    Fake f = {replies, 1, 0, 0, "", "", NULL};
+    char out[2000];
+    t = transport(&f);
+    CHECK(pbr_ai_generate_update(&c, &t, EARLIER, strlen(EARLIER), "texto nuevo", 11, &r) == 1);
+    CHECK(r.incremental == 1 && r.sent_bytes == 11 && r.sent_truncated == 0);
+    CHECK(f.last_body && strstr(f.last_body, "EARLIER RECAP") && strstr(f.last_body, "texto nuevo"));
+    pbr_ai_format_recap(&r, out, sizeof out);
+    CHECK(strstr(out, "(Earlier recap updated with 1 KB of newly read text.)") != NULL);
+    pbr_ai_result_free(&r);
+    /* A plain recap keeps its own note. */
+    CHECK(pbr_ai_generate_recap(&c, &t, "abc", 3, &r) == 1 && r.incremental == 0);
+    pbr_ai_format_recap(&r, out, sizeof out);
+    CHECK(strstr(out, "(Sent 1 KB of read text.)") != NULL);
+    pbr_ai_result_free(&r);
+    free(f.last_body);
+  }
+  /* Nothing to update (only notes): no request. */
+  {
+    Canned replies[] = {{PBR_HTTP_OK, 200, OK_BODY}};
+    Fake f = {replies, 1, 0, 0, "", "", NULL};
+    t = transport(&f);
+    CHECK(pbr_ai_generate_update(&c, &t, "(note)\n", 7, "abc", 3, &r) == 0);
+    CHECK_STATUS(PBR_AI_ERR_INPUT, r.status);
+    CHECK(pbr_ai_generate_update(&c, &t, NULL, 0, "abc", 3, &r) == 0);
+    CHECK(f.calls == 0);
+  }
   /* Missing key / text: no request at all. */
   {
     Canned replies[] = {{PBR_HTTP_OK, 200, OK_BODY}};
@@ -643,6 +726,7 @@ int main(int argc, char **argv)
   test_config_set(argc > 1 ? argv[1] : ".");
   test_select_tail();
   test_request();
+  test_request_update();
   test_responses();
   test_generate();
   test_openai();

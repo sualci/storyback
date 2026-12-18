@@ -367,8 +367,28 @@ static PbrAiStatus map_transport(PbrHttpError e)
   }
 }
 
+static int generate(const PbrAiConfig *config, const PbrAiTransport *t, const char *earlier,
+                    size_t earlier_len, const char *text, size_t len, PbrAiResult *r);
+
 int pbr_ai_generate_recap(const PbrAiConfig *config, const PbrAiTransport *t, const char *text,
                           size_t len, PbrAiResult *r)
+{
+  return generate(config, t, NULL, 0, text, len, r);
+}
+
+int pbr_ai_generate_update(const PbrAiConfig *config, const PbrAiTransport *t, const char *earlier,
+                           size_t earlier_len, const char *text, size_t len, PbrAiResult *r)
+{
+  if (!earlier || !pbr_ai_recap_body_len(earlier, earlier_len)) {
+    memset(r, 0, sizeof *r);
+    set_msg(r, PBR_AI_ERR_INPUT, "no earlier recap to update%s", NULL);
+    return 0;
+  }
+  return generate(config, t, earlier, earlier_len, text, len, r);
+}
+
+static int generate(const PbrAiConfig *config, const PbrAiTransport *t, const char *earlier,
+                    size_t earlier_len, const char *text, size_t len, PbrAiResult *r)
 {
   char url[512], key_header[PBR_AI_KEY_MAX + 32];
   const char *headers[3];
@@ -392,15 +412,13 @@ int pbr_ai_generate_recap(const PbrAiConfig *config, const PbrAiTransport *t, co
   }
 
   pbr_ai_select_tail(text, len, config->max_chars, &from, &truncated);
-  body = openai ? pbr_openai_build_request(config->model, text + from, len - from, truncated, &body_len)
-                : pbr_gemini_build_request(text + from, len - from, truncated, &body_len);
+  body = openai ? pbr_openai_build_request(config->model, earlier, earlier_len, text + from, len - from,
+                                           truncated, &body_len)
+                : pbr_gemini_build_request(earlier, earlier_len, text + from, len - from, truncated, &body_len);
   if (!body) {
     set_msg(r, PBR_AI_ERR_NO_MEMORY, "out of memory while preparing the request%s", NULL);
     return 0;
   }
-  r->sent_bytes = len - from;
-  r->sent_truncated = truncated;
-
   headers[0] = "Content-Type: application/json; charset=utf-8";
   key_header[0] = 0;
   if (openai) {
@@ -415,15 +433,14 @@ int pbr_ai_generate_recap(const PbrAiConfig *config, const PbrAiTransport *t, co
 
   for (attempt = 1; attempt <= (config->max_attempts < 1 ? 1 : config->max_attempts); attempt++) {
     PbrHttpResponse resp;
-    size_t sent = r->sent_bytes;
-    int trunc = r->sent_truncated;
 
     memset(&resp, 0, sizeof resp);
     if (attempt > 1 && t->sleep) t->sleep(t->sleep_ctx, 2000u * (unsigned)(attempt - 1));
     pbr_ai_result_free(r);
     memset(r, 0, sizeof *r);
-    r->sent_bytes = sent;
-    r->sent_truncated = trunc;
+    r->sent_bytes = len - from;
+    r->sent_truncated = truncated;
+    r->incremental = earlier != NULL;
     r->attempts = attempt;
 
     t->http(t->http_ctx, url, headers, body, body_len, config->timeout_s, &resp);
@@ -469,6 +486,24 @@ int pbr_ai_check_connectivity(const PbrAiConfig *config, const PbrAiTransport *t
   return ok;
 }
 
+static int is_blank(char c) { return c == '\n' || c == '\r' || c == ' '; }
+
+size_t pbr_ai_recap_body_len(const char *recap, size_t len)
+{
+  size_t start, i;
+  while (len && is_blank(recap[len - 1])) len--;
+  /* The last paragraph (after the last blank line) is the note block when
+   * every one of its lines starts with '('. */
+  start = len;
+  while (start > 0 && !(recap[start - 1] == '\n' && start >= 2 && recap[start - 2] == '\n')) start--;
+  for (i = start; i < len; i++) {
+    if (recap[i] != '(') return len;
+    while (i < len && recap[i] != '\n') i++;
+  }
+  while (start && is_blank(recap[start - 1])) start--;
+  return start;
+}
+
 void pbr_ai_format_recap(const PbrAiResult *r, char *buf, size_t n)
 {
   PbrText t;
@@ -491,7 +526,8 @@ void pbr_ai_format_recap(const PbrAiResult *r, char *buf, size_t n)
   if (r->where_left && r->where_left[0])
     pbr_text_addf(&t, "\nWHERE YOU LEFT OFF\n%s\n", r->where_left);
   pbr_text_addf(&t, "\n");
-  pbr_text_addf(&t, pbr_tr(PBR_S_RECAP_SENT_NOTE), (unsigned long)((r->sent_bytes + 1023) / 1024),
+  pbr_text_addf(&t, pbr_tr(r->incremental ? PBR_S_RECAP_UPDATED_NOTE : PBR_S_RECAP_SENT_NOTE),
+                (unsigned long)((r->sent_bytes + 1023) / 1024),
                 r->sent_truncated ? pbr_tr(PBR_S_RECAP_FINAL_PART) : "");
   pbr_text_addf(&t, "\n");
 }

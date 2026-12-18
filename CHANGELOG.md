@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- **Update recap** now sends your saved recap and only the text you have read since it, instead of everything
+  read so far. It is faster, uses less of your AI quota, and in long books the recap keeps the story from the
+  beginning (before, only the most recent `max_chars` of text were sent). StoryBack first checks that the text
+  up to the saved recap's position is exactly the start of the text up to yours; if it cannot, or you have read
+  more than `max_chars` since, it makes a full recap as before. The note at the end of the recap says which one
+  it is.
 - On colour readers (such as the Verse Pro Color) book covers are shown in colour, in the list and on the book's
   page. Black-and-white readers show them in grey as before.
 - On colour readers the app name at the top of the screen and on the start screen is shown in colour: "Story" in

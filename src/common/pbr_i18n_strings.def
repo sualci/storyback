@@ -111,6 +111,8 @@ X(HEAD_SUMMARY, "Summary", "Resumen")
 X(HEAD_CHARACTERS, "Characters", "Personajes")
 X(HEAD_WHERE_LEFT, "Where you left off", "Dónde lo dejaste")
 X(RECAP_SENT_NOTE, "(Sent %lu KB of read text%s.)", "(Enviados %lu KB de texto leído%s.)")
+X(RECAP_UPDATED_NOTE, "(Earlier recap updated with %lu KB of newly read text%s.)",
+  "(Resumen anterior actualizado con %lu KB de texto leído nuevo%s.)")
 X(RECAP_FINAL_PART, ", final part only", ", solo la parte final")
 
 /* ---- actions: progress, errors, dialogs ---- */

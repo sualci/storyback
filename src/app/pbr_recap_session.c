@@ -25,7 +25,7 @@ static void set_error(PbrRecapReport *r, const char *stage, const char *what)
  * used by the session, so refresh and read_text always agree).
  * *spine_count stays untouched when the EPUB cannot be opened, so callers
  * that pass 0 can tell an open failure from a position failure. */
-static PbrStatus extract_before(const char *path, const char *position, PbrExtractResult *x,
+static PbrStatus extract_before(const char *path, const char *position, size_t max_out, PbrExtractResult *x,
                                 size_t *spine_count)
 {
   PbrEpub *e = NULL;
@@ -33,7 +33,7 @@ static PbrStatus extract_before(const char *path, const char *position, PbrExtra
   PbrStatus st = pbr_epub_open(path, &e);
   if (st != PBR_OK) return st;
   if (spine_count) *spine_count = pbr_epub_spine_count(e);
-  o.max_output_bytes = PBR_RECAP_MAX_TEXT;
+  o.max_output_bytes = max_out;
   st = pbr_epub_text_before(e, position, &o, x);
   pbr_epub_close(e);
   return st;
@@ -117,7 +117,7 @@ static int refresh_book(PbrRecapSession *s, const PbrBookPosition *bookp, PbrRec
   }
 
   t1 = pbr_now_ms();
-  st = extract_before(book.path, book.position, &x, &r->spine_count);
+  st = extract_before(book.path, book.position, PBR_RECAP_MAX_TEXT, &x, &r->spine_count);
   r->epub_ms = pbr_now_ms() - t1;
   if (st != PBR_OK) {
     char msg[200];
@@ -169,7 +169,7 @@ int pbr_recap_session_read_text(const PbrRecapSession *s, char **text, size_t *l
     snprintf(err, err_n, "%s", pbr_tr(PBR_S_READ_EPUB_CHANGED));
     return 0;
   }
-  st = extract_before(s->path, s->position, &x, &spine_count);
+  st = extract_before(s->path, s->position, PBR_RECAP_MAX_TEXT, &x, &spine_count);
   if (st != PBR_OK) {
     if (spine_count == 0)
       snprintf(err, err_n, "%s", pbr_status_string(st));
@@ -185,6 +185,32 @@ int pbr_recap_session_read_text(const PbrRecapSession *s, char **text, size_t *l
   }
   *text = x.text; /* ownership moves to the caller */
   *len = x.length;
+  return 1;
+}
+
+int pbr_recap_session_text_since(const PbrRecapSession *s, const char *earlier, const char *text, size_t len,
+                                 size_t *from)
+{
+  struct stat sb;
+  PbrExtractResult x;
+  size_t f;
+  int ok;
+
+  *from = 0;
+  if (!s || !s->valid || !s->report.ok || !earlier || !earlier[0] || !text) return 0;
+  if (strcmp(earlier, s->position) == 0) return 0;
+  if (stat(s->path, &sb) != 0 || !same_file(s, &sb)) return 0;
+  /* Capped at len: a longer extraction cannot be a prefix, so it stops early
+   * instead of building text that would be thrown away. */
+  if (extract_before(s->path, earlier, len, &x, NULL) != PBR_OK) return 0;
+  /* The extraction of a position is a prefix of that of any later one (the
+   * anti-spoiler sweep proves it per offset); anything else is refused. */
+  ok = x.length < len && memcmp(x.text, text, x.length) == 0;
+  f = x.length;
+  pbr_extract_result_free(&x);
+  while (ok && f < len && (text[f] == '\n' || text[f] == ' ')) f++;
+  if (!ok || f >= len) return 0;
+  *from = f;
   return 1;
 }
 

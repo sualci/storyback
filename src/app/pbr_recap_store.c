@@ -117,6 +117,10 @@ static int load_recap(const char *dir, const PbrBookPosition *book, char *buf, s
     info->cpage = cpage;
     info->npage = npage;
     info->current = current;
+    /* A position too long for info (never saved by this module) is left out:
+     * a cut CFI would point somewhere else. */
+    if (plen < sizeof info->position) memcpy(info->position, position, plen + 1);
+    else info->position[0] = 0;
   }
   return 1;
 }

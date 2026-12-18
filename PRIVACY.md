@@ -10,8 +10,10 @@ Gemini API, `generativelanguage.googleapis.com`) over HTTPS, or over plain HTTP 
 on your own network:
 
 - **Sent**: the text of the book that comes *before* your current reading position, up to `max_chars` bytes
-  (500,000 by default, the most recent part), plus fixed instructions for the recap. Your **API key**, if you set
-  one, goes in a request header, as the service requires.
+  (500,000 by default, the most recent part), plus fixed instructions for the recap. With **Update recap**, when
+  StoryBack can verify that the saved recap's position comes before yours in the same file, it sends that saved
+  recap (which was itself made only from text you had read) plus only the text you have read since; otherwise it
+  sends the text read as above. Your **API key**, if you set one, goes in a request header, as the service requires.
 - **Not sent**: the book title, author, file name or path, anything after your position, your reading
   statistics, or any other file from the reader.
 

@@ -11,6 +11,8 @@
  *    reading position (produced by the EPUB analyzer). Nothing else from the
  *    book is sent: no title, author, file name, path or later text, so the
  *    model is not nudged to "remember" the book from outside knowledge.
+ *  - An update also sends the recap saved for an earlier position, which was
+ *    itself made only from text before that position.
  *  - When the text is longer than config.max_chars only its last part (the
  *    most recent reading) is sent; the cut is never moved forward.
  *  - The API key never appears in URLs, logs or result messages. */
@@ -158,8 +160,9 @@ typedef struct {
   size_t character_count;
   PbrAiCharacter characters[PBR_AI_MAX_CHARACTERS];
   /* What was sent (for logs / UI). */
-  size_t sent_bytes;
+  size_t sent_bytes;       /* book text only (not the earlier recap of an update) */
   int sent_truncated;      /* 1 when only the tail of the text was sent */
+  int incremental;         /* 1: an update of an earlier recap (pbr_ai_generate_update) */
   long prompt_tokens, output_tokens;
 } PbrAiResult;
 
@@ -189,6 +192,22 @@ typedef struct {
  * 1 when r->status == PBR_AI_OK. */
 int pbr_ai_generate_recap(const PbrAiConfig *config, const PbrAiTransport *t, const char *text,
                           size_t len, PbrAiResult *r);
+
+/* Like pbr_ai_generate_recap(), but asks the AI to update `earlier`, a recap
+ * saved for an earlier position of the same book (pbr_ai_format_recap layout;
+ * only its body is sent, see pbr_ai_recap_body_len), with `text`: only the
+ * text read since that position. The caller must have proved that the
+ * earlier recap's text is an exact prefix of the text read so far
+ * (pbr_recap_session_text_since), so nothing past the reader's position is
+ * involved. r->incremental is set; PBR_AI_ERR_INPUT for an empty body. */
+int pbr_ai_generate_update(const PbrAiConfig *config, const PbrAiTransport *t, const char *earlier,
+                           size_t earlier_len, const char *text, size_t len, PbrAiResult *r);
+
+/* Length of a recap written by pbr_ai_format_recap() without the note block
+ * at its end (its last paragraph, when every line of it starts with '(', such
+ * as how much text was sent) and the blank lines before it; 0 when nothing
+ * else is left. */
+size_t pbr_ai_recap_body_len(const char *recap, size_t len);
 
 /* Connectivity check that needs no API key: GET <endpoint>/models without
  * credentials (both providers expose it). Any HTTP answer (normally 400/403) proves DNS + TLS +

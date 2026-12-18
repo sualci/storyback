@@ -131,6 +131,19 @@ only when its CFI comes strictly before the current one (`pbr_cfi_compare`): if 
 CFI cannot be compared, it is not shown, since it would tell what comes next. **The book text is never
 stored.** The recap is paginated with the logic in `recap_layout.c`.
 
+**Update recap is incremental.** The job gets the earlier recap and its CFI (`PbrRecapStoreInfo.position`) and,
+after extracting the text up to the current position, `pbr_recap_session_text_since()` extracts the text up to
+the earlier CFI from the same EPUB file and checks that it is an **exact prefix** of the current text (the
+extraction of a position is a prefix of that of any later one; the anti-spoiler sweep proves it). Only then
+`pbr_ai_generate_update()` sends the earlier recap, without the notes at its end (`pbr_ai_recap_body_len`: its
+last paragraph, when all its lines start with `(`), and only the text after that prefix, with instructions to
+write a new recap of the whole story so far. If the check fails, the earlier recap has nothing to send, or more
+than `max_chars` were read since, a full recap is made instead.
+This saves quota and keeps the start of long books, which a full recap loses beyond `max_chars`; the cost is
+that each update builds on a recap rather than on the text, so details dropped by one recap do not come back
+(deleting the saved recaps forces a full one). The note at the end of the recap says which kind it is, and
+`recap_ai.log` logs `mode=update` or `mode=full`.
+
 Every time the list is loaded, the same database snapshot also reports what became of each book that has a
 saved recap (`pbr_position_recent_states`): the recap is deleted when the book is marked as finished
 (`books_settings.completed` on its newest row) or is gone (the library lists no file for it, or every file it

@@ -77,6 +77,17 @@ int pbr_recap_session_save(const PbrRecapSession *s, const char *cache_path);
 int pbr_recap_session_read_text(const PbrRecapSession *s, char **text, size_t *len, char *err,
                                 size_t err_n);
 
+/* For updating a recap made at an earlier position of the same book: given
+ * `text`/`len` from pbr_recap_session_read_text(), extracts the text before
+ * `earlier` from the same EPUB file and checks that it is an exact prefix of
+ * `text`. Returns 1 and the offset where the newly read text starts (after
+ * the line break or space that joins the two) in *from, with from < len.
+ * Returns 0 when it cannot be proved (other or changed file, position that
+ * cannot be resolved, not before the current one, not a prefix, nothing new):
+ * then the caller makes a full recap instead. No text is kept. */
+int pbr_recap_session_text_since(const PbrRecapSession *s, const char *earlier, const char *text, size_t len,
+                                 size_t *from);
+
 /* What went wrong and what the user can do, in plain words (for the screen);
  * "" when the report is ok. The technical detail stays in report->error. */
 const char *pbr_recap_error_hint(const PbrRecapReport *r);

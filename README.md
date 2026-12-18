@@ -66,7 +66,8 @@ Version 1.1.0 — see [CHANGELOG.md](CHANGELOG.md).
 - **Your AI, your choice.** Google Gemini (free tier), any OpenAI-compatible service, or your own AI at home
   (Ollama, LM Studio...).
 - **No server, no account, no telemetry.** Everything happens between your reader and your AI.
-- **Saved recaps.** Read them again offline, and update them with one tap after you read further.
+- **Saved recaps.** Read them again offline, and update them with one tap after you read further: only what you
+  have read since is sent, together with the saved recap.
 
 ## Installation
 
@@ -187,7 +188,8 @@ Whichever service you choose, its own terms apply to what you send (see [Legal n
    AI service.
 3. Turn the recap's pages with the arrows, the page keys, or by tapping the left or right half of the text.
    The recap is saved until you finish the book or remove it; after you read further, **Update recap** brings it
-   up to date.
+   up to date by sending the saved recap and only the text read since (a full recap when that cannot be verified,
+   or when you have read more than `max_chars` since).
 
 The menu also has **Delete saved recaps**, **Check for updates** and **About**. StoryBack reads UTF-8, UTF-16
 and Latin-1 EPUBs, and follows the reader's dark mode.

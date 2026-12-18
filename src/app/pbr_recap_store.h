@@ -19,6 +19,7 @@ typedef struct {
   long long created;  /* unix time of generation */
   long cpage, npage;  /* reading page when it was made (display only); -1 if unknown */
   int current;        /* 1: made for this exact position and file */
+  char position[1024]; /* the CFI it was made for (to update it with what was read since) */
 } PbrRecapStoreInfo;
 
 /* Creates `dir` (and its parent) if needed. Atomic write. Returns 1 on success. */

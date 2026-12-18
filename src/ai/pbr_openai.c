@@ -17,12 +17,13 @@ static const char JSON_SHAPE[] =
 
 #define PUT(lit) pbr_buf_append(&b, lit, sizeof(lit) - 1)
 
-char *pbr_openai_build_request(const char *model, const char *text, size_t len, int truncated,
-                               size_t *out_len)
+char *pbr_openai_build_request(const char *model, const char *earlier, size_t earlier_len, const char *text,
+                               size_t len, int truncated, size_t *out_len)
 {
   PbrBuf b = {0, 0, 0}, user = {0, 0, 0}, system = {0, 0, 0};
-  int ok = pbr_ai_build_user_text(&user, text, len, truncated) &&
-           pbr_buf_append(&system, PBR_AI_SYSTEM_PROMPT, strlen(PBR_AI_SYSTEM_PROMPT)) &&
+  const char *prompt = pbr_ai_system_prompt(earlier != NULL);
+  int ok = pbr_ai_build_user_text(&user, earlier, earlier_len, text, len, truncated) &&
+           pbr_buf_append(&system, prompt, strlen(prompt)) &&
            pbr_buf_append(&system, JSON_SHAPE, sizeof JSON_SHAPE - 1);
 
   ok = ok && PUT("{\"model\":") && pbr_json_write_string(&b, model, strlen(model)) &&
