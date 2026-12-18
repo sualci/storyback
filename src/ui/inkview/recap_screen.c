@@ -198,6 +198,48 @@ static int draw_cover(const recap_screen *s, const ibitmap *bm, int x, int y, in
     return y + h;
 }
 
+/* 1 on a colour screen (e.g. Verse Pro Color): colour covers and app name. 0
+ * on black-and-white ones, which stay as they were. InkView has no "is
+ * colour" call, so this goes by the screen canvas: 24/32 bits per pixel on
+ * colour screens, 8 on grey ones. No canvas counts as grey. */
+static int color_screen(void)
+{
+    const icanvas *c = GetCanvas();
+    return c && c->depth >= 24;
+}
+
+/* Colours of the app name on colour screens, as 0xRRGGBB. */
+#define BRAND_DARK 0xE65100  /* orange */
+#define BRAND_LIGHT 0xF9A825 /* dark yellow */
+
+/* A colour as it should end up on screen: in dark mode the firmware inverts
+ * the whole screen, so it is drawn inverted here first. */
+static int screen_color(int rgb)
+{
+    return IvGetScreenModeInversion() ? rgb ^ 0xFFFFFF : rgb;
+}
+
+/* The app name, centred in `r` with `font`: on a colour screen "Story" in
+ * orange and "Back" in dark yellow; black on other screens, as before. */
+static void draw_app_name(const recap_rect *r, ifont *font)
+{
+    static const char first[] = "Story", second[] = "Back"; /* STORYBACK_NAME */
+    const int flags = ALIGN_LEFT | VALIGN_MIDDLE;
+    int x, w1;
+
+    SetFont(font, BLACK);
+    if (!color_screen()) {
+        DrawTextRect(r->x, r->y, r->w, r->h, STORYBACK_NAME, ALIGN_CENTER | VALIGN_MIDDLE);
+        return;
+    }
+    w1 = StringWidth(first);
+    x = r->x + (r->w - w1 - StringWidth(second)) / 2;
+    SetFont(font, screen_color(BRAND_DARK));
+    DrawTextRect(x, r->y, r->x + r->w - x, r->h, first, flags);
+    SetFont(font, screen_color(BRAND_LIGHT));
+    DrawTextRect(x + w1, r->y, r->x + r->w - x - w1, r->h, second, flags);
+}
+
 /* Places the header buttons for the current view, packed with no gaps:
  *   LIST: [home] StoryBack [refresh][menu]
  *   BOOK: [back] StoryBack [menu]
@@ -222,6 +264,7 @@ static void draw_header(recap_screen *s)
     const recap_rect *h = &s->header;
     const recap_rect *buttons[] = {&s->back_button, &s->home_button, &s->refresh_button, &s->menu_button};
     ibitmap *icons[] = {s->icon_back, s->icon_home, s->icon_refresh, s->icon_menu};
+    recap_rect title;
     int left, right, side;
     size_t i;
 
@@ -231,8 +274,8 @@ static void draw_header(recap_screen *s)
     left = s->home_button.w + s->back_button.w; /* one of them, at the left edge */
     right = s->screen_w - (s->refresh_button.w > 0 ? s->refresh_button.x : s->menu_button.x);
     side = left > right ? left : right;
-    SetFont(s->header_font, BLACK);
-    DrawTextRect(side, h->y, h->w - 2 * side, h->h, STORYBACK_NAME, ALIGN_CENTER | VALIGN_MIDDLE);
+    title = make_rect(side, h->y, h->w - 2 * side, h->h);
+    draw_app_name(&title, s->header_font);
     FillArea(0, h->y + h->h - 1, s->screen_w, 1, BLACK); /* 1 px, like the status bar's */
 }
 
@@ -262,6 +305,7 @@ static void draw_splash(recap_screen *s, const char *msg)
 {
     const int lw = s->logo ? s->logo->width : 0, lh = s->logo ? s->logo->height : px(s, SPLASH_FONT);
     const int gap = s->logo ? px(s, LOGO_GAP) : 0, m = px(s, MARGIN);
+    recap_rect name;
     int tw, x, y;
 
     SetFont(s->splash_font, BLACK);
@@ -269,7 +313,8 @@ static void draw_splash(recap_screen *s, const char *msg)
     x = (s->screen_w - lw - gap - tw) / 2;
     y = (s->screen_h - lh) / 2;
     if (s->logo) DrawBitmap(x, y, s->logo);
-    DrawTextRect(x + lw + gap, y, s->screen_w - (x + lw + gap), lh, STORYBACK_NAME, ALIGN_LEFT | VALIGN_MIDDLE);
+    name = make_rect(x + lw + gap, y, tw, lh);
+    draw_app_name(&name, s->splash_font);
     SetFont(s->body_font, DGRAY);
     DrawTextRect(m, y + lh + px(s, 48), s->screen_w - 2 * m, px(s, 80), msg, ALIGN_CENTER | VALIGN_TOP);
 }
@@ -320,13 +365,10 @@ static int list_shown_end(const recap_screen *s)
 }
 
 /* Firmware cover extraction (same engine as the library view); freed with
- * free(). InkView has no "is colour" call, so this goes by the screen canvas:
- * 24/32 bits per pixel (colour) gets RGB24 covers, anything else 8-bit grey
- * as before. */
+ * free(). RGB24 on colour screens, 8-bit grey as before on the others. */
 static ibitmap *load_cover(const char *path, int w, int h)
 {
-    const icanvas *c = GetCanvas();
-    if (c && c->depth >= 24) return GetBookCoverEx(path, w, h, kFmtRGB24);
+    if (color_screen()) return GetBookCoverEx(path, w, h, kFmtRGB24);
     return GetBookCover(path, w, h);
 }
 
