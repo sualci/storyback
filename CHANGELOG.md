@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - On colour readers (such as the Verse Pro Color) book covers are shown in colour, in the list and on the book's
   page. Black-and-white readers show them in grey as before.
+- On colour readers the app name at the top of the screen and on the start screen is shown in colour: "Story" in
+  orange and "Back" in dark yellow. Black-and-white readers show it in black as before.
 
 ## [1.1.0] - 2026-12-09
 
