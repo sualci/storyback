@@ -104,10 +104,8 @@ int pbr_ai_build_user_text(PbrBuf *user, const char *earlier, size_t earlier_len
   const char *intro;
   char head[200];
 
-  if (earlier)
-    intro = truncated ? "Text read since then (only the final part of it; its beginning was left out "
-                        "because of its length):"
-                      : "Text read since then (it continues right where the earlier recap ends):";
+  if (earlier) /* never truncated: see pbr_ai_generate_update() */
+    intro = "Text read since then (it continues right where the earlier recap ends):";
   else
     intro = truncated ? "Text read so far (only the final part of it; the beginning of the book "
                         "was left out because of its length):"

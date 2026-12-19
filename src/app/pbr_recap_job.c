@@ -45,18 +45,18 @@ static int fail(PbrRecapJob *j, PbrJobFailure f)
 
 /* 1 when the earlier recap can be updated with the text read since its
  * position: *from is where that text starts in `text`. */
-static int can_update(const PbrRecapJob *j, const char *text, size_t len, size_t *from)
+static int can_update(const PbrRecapJob *j, size_t earlier_len, const char *text, size_t len, size_t *from)
 {
-  /* Read more than max_chars since: a full recap of the final part says more. */
-  return pbr_ai_recap_body_len(j->earlier_recap, strlen(j->earlier_recap)) > 0 &&
+  return pbr_ai_recap_body_len(j->earlier_recap, earlier_len) > 0 &&
          pbr_recap_session_text_since(&j->session, j->earlier_position, text, len, from) &&
-         len - *from <= j->cfg.max_chars;
+         len - *from <= j->cfg.max_chars; /* else a full recap of the final part says more */
 }
 
 int pbr_recap_job_run(PbrRecapJob *j)
 {
   char *text = NULL;
   size_t len = 0, from = 0;
+  const size_t earlier_len = strlen(j->earlier_recap);
   int update;
 
   set_stage(j, PBR_JOB_CHECKING);
@@ -65,12 +65,12 @@ int pbr_recap_job_run(PbrRecapJob *j)
   set_stage(j, PBR_JOB_PREPARING);
   if (!pbr_recap_session_read_text(&j->session, &text, &len, j->read_error, sizeof j->read_error))
     return fail(j, PBR_JOB_FAIL_READ);
-  update = can_update(j, text, len, &from);
+  update = can_update(j, earlier_len, text, len, &from);
 
   set_stage(j, PBR_JOB_SENDING);
   if (update)
-    pbr_ai_generate_update(&j->cfg, &j->transport, j->earlier_recap, strlen(j->earlier_recap), text + from,
-                           len - from, &j->ai);
+    pbr_ai_generate_update(&j->cfg, &j->transport, j->earlier_recap, earlier_len, text + from, len - from,
+                           &j->ai);
   else
     pbr_ai_generate_recap(&j->cfg, &j->transport, text, len, &j->ai);
   free(text); /* the book text never outlives the request */

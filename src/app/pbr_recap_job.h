@@ -39,12 +39,9 @@ typedef struct {
   PbrAiConfig cfg;           /* wiped by pbr_recap_job_clear() */
   PbrAiTransport transport;
   PbrRecapSession session;   /* the caller's verified-position cache; updated by the job */
-  /* Optional: the recap saved for an earlier position of this book and EPUB
-   * file (pbr_recap_store_load_latest with info.current == 0) and that
-   * position. When the text read up to it is verified to be an exact prefix
-   * of the text read now, and the new part fits in cfg.max_chars, the AI
-   * updates that recap with the new text only; otherwise (or when empty) a
-   * full recap is made. */
+  /* Optional (empty: full recap): the recap saved for an earlier position of
+   * this book and file, and that CFI, to update it with only the text read
+   * since when that can be verified (see can_update() in pbr_recap_job.c). */
   char earlier_recap[16384];
   char earlier_position[1024];
 

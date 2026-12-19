@@ -198,7 +198,7 @@ int pbr_recap_session_text_since(const PbrRecapSession *s, const char *earlier, 
 
   *from = 0;
   if (!s || !s->valid || !s->report.ok || !earlier || !earlier[0] || !text) return 0;
-  if (strcmp(earlier, s->position) == 0) return 0;
+  if (strcmp(earlier, s->position) == 0) return 0; /* nothing new; skips opening the EPUB */
   if (stat(s->path, &sb) != 0 || !same_file(s, &sb)) return 0;
   /* Capped at len: a longer extraction cannot be a prefix, so it stops early
    * instead of building text that would be thrown away. */
@@ -208,10 +208,10 @@ int pbr_recap_session_text_since(const PbrRecapSession *s, const char *earlier, 
   ok = x.length < len && memcmp(x.text, text, x.length) == 0;
   f = x.length;
   pbr_extract_result_free(&x);
-  while (ok && f < len && (text[f] == '\n' || text[f] == ' ')) f++;
-  if (!ok || f >= len) return 0;
+  if (!ok) return 0;
+  while (f < len && (text[f] == '\n' || text[f] == ' ')) f++;
   *from = f;
-  return 1;
+  return f < len;
 }
 
 typedef struct {

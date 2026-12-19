@@ -368,26 +368,6 @@ static PbrAiStatus map_transport(PbrHttpError e)
 }
 
 static int generate(const PbrAiConfig *config, const PbrAiTransport *t, const char *earlier,
-                    size_t earlier_len, const char *text, size_t len, PbrAiResult *r);
-
-int pbr_ai_generate_recap(const PbrAiConfig *config, const PbrAiTransport *t, const char *text,
-                          size_t len, PbrAiResult *r)
-{
-  return generate(config, t, NULL, 0, text, len, r);
-}
-
-int pbr_ai_generate_update(const PbrAiConfig *config, const PbrAiTransport *t, const char *earlier,
-                           size_t earlier_len, const char *text, size_t len, PbrAiResult *r)
-{
-  if (!earlier || !pbr_ai_recap_body_len(earlier, earlier_len)) {
-    memset(r, 0, sizeof *r);
-    set_msg(r, PBR_AI_ERR_INPUT, "no earlier recap to update%s", NULL);
-    return 0;
-  }
-  return generate(config, t, earlier, earlier_len, text, len, r);
-}
-
-static int generate(const PbrAiConfig *config, const PbrAiTransport *t, const char *earlier,
                     size_t earlier_len, const char *text, size_t len, PbrAiResult *r)
 {
   char url[512], key_header[PBR_AI_KEY_MAX + 32];
@@ -459,6 +439,24 @@ static int generate(const PbrAiConfig *config, const PbrAiTransport *t, const ch
   memset(key_header, 0, sizeof key_header);
   free(body);
   return r->status == PBR_AI_OK;
+}
+
+int pbr_ai_generate_recap(const PbrAiConfig *config, const PbrAiTransport *t, const char *text,
+                          size_t len, PbrAiResult *r)
+{
+  return generate(config, t, NULL, 0, text, len, r);
+}
+
+int pbr_ai_generate_update(const PbrAiConfig *config, const PbrAiTransport *t, const char *earlier,
+                           size_t earlier_len, const char *text, size_t len, PbrAiResult *r)
+{
+  /* The earlier recap ends where `text` starts: cutting text would leave a gap. */
+  if (!earlier || !pbr_ai_recap_body_len(earlier, earlier_len) || (config && len > config->max_chars)) {
+    memset(r, 0, sizeof *r);
+    set_msg(r, PBR_AI_ERR_INPUT, "no earlier recap to update, or more new text than max_chars%s", NULL);
+    return 0;
+  }
+  return generate(config, t, earlier, earlier_len, text, len, r);
 }
 
 int pbr_ai_check_connectivity(const PbrAiConfig *config, const PbrAiTransport *t, long *http_status,

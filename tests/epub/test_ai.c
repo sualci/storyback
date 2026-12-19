@@ -325,9 +325,9 @@ static void test_request_update(void)
   }
   free(body);
 
-  /* Same message for OpenAI-compatible services; a cut new part says so. */
-  body = pbr_openai_build_request("m", EARLIER, strlen(EARLIER), text, strlen(text), 1, &len);
-  CHECK(body && strstr(body, "EARLIER RECAP") && strstr(body, "its beginning was left out"));
+  /* Same message for OpenAI-compatible services. */
+  body = pbr_openai_build_request("m", EARLIER, strlen(EARLIER), text, strlen(text), 0, &len);
+  CHECK(body && strstr(body, "EARLIER RECAP") && strstr(body, "continues right where the earlier recap ends"));
   CHECK(body && strstr(body, "whole story so far") && !strstr(body, "Sent 3 KB"));
   free(body);
 
@@ -548,6 +548,11 @@ static void test_generate(void)
     CHECK(pbr_ai_generate_update(&c, &t, "(note)\n", 7, "abc", 3, &r) == 0);
     CHECK_STATUS(PBR_AI_ERR_INPUT, r.status);
     CHECK(pbr_ai_generate_update(&c, &t, NULL, 0, "abc", 3, &r) == 0);
+    /* More new text than max_chars: never cut, it would leave a gap after the recap. */
+    c.max_chars = 2;
+    CHECK(pbr_ai_generate_update(&c, &t, EARLIER, strlen(EARLIER), "abc", 3, &r) == 0);
+    CHECK_STATUS(PBR_AI_ERR_INPUT, r.status);
+    c.max_chars = PBR_AI_DEFAULT_MAX_CHARS;
     CHECK(f.calls == 0);
   }
   /* Missing key / text: no request at all. */

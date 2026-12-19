@@ -199,7 +199,9 @@ int pbr_ai_generate_recap(const PbrAiConfig *config, const PbrAiTransport *t, co
  * text read since that position. The caller must have proved that the
  * earlier recap's text is an exact prefix of the text read so far
  * (pbr_recap_session_text_since), so nothing past the reader's position is
- * involved. r->incremental is set; PBR_AI_ERR_INPUT for an empty body. */
+ * involved. r->incremental is set. PBR_AI_ERR_INPUT for an empty body, or for
+ * a text longer than config->max_chars (it is never cut: the earlier recap
+ * ends where it starts). */
 int pbr_ai_generate_update(const PbrAiConfig *config, const PbrAiTransport *t, const char *earlier,
                            size_t earlier_len, const char *text, size_t len, PbrAiResult *r);
 

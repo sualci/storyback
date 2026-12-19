@@ -7,8 +7,7 @@
 
 /* OpenAI-compatible chat completions (OpenAI, OpenRouter, Ollama, LM Studio,
  * llama.cpp server...), used by pbr_ai_generate_recap() and
- * pbr_ai_generate_update() when config.txt says
- * provider=openai.
+ * pbr_ai_generate_update() when config.txt says provider=openai.
  * API: POST {endpoint}/chat/completions, "Authorization: Bearer <key>" when a
  * key is configured. The recap uses the same instructions as Gemini. */
 
