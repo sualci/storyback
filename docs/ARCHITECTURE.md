@@ -69,9 +69,10 @@ recap; not shown while Wi-Fi connects) sets the job's atomic `cancel` flag: the 
 the AI layer before each attempt and after each retry wait (`PbrAiTransport.cancel`), and libcurl, through
 `CURLOPT_XFERINFOFUNCTION` (`PbrCurlCtx.cancel`, the same flag), aborts the transfer within about a second. The
 job then ends as `PBR_JOB_FAIL_CANCELLED` (also when the answer had already arrived) and the timer handles it like
-any other end, but saves nothing and shows no error. Coming back to the front (`EVT_FOREGROUND`, also after the firmware's Wi-Fi
-window) normally reloads the list, but not on the page of the book whose recap is being created: that page
-stays, and the list is reloaded when going back to it (`list_stale`).
+any other end, but saves nothing and shows no error. Coming back to the front (`EVT_FOREGROUND`: after another
+app, the pulled-down status bar or the firmware's Wi-Fi window) first asks a fresh copy of the library for the
+books in progress, without the busy screen or covers; if they are byte for byte the loaded ones, the screen
+stays as it was, otherwise the app starts over from a reloaded list.
 If the result is for a screen that is not on view, a notice (`Message`, closes by itself) says so; it waits
 while one of the app's dialogs or menus is open (the `modal` flag, kept by `recap_dialog`/`recap_menu`, through which every `Dialog`/`OpenMenu` opens) or
 the app is behind another one. Leaving with the home button asks first, since closing the app ends the

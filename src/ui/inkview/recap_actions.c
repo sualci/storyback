@@ -464,13 +464,14 @@ static void show_job_result(recap_screen *s, int ok, int stored, const char *tit
 }
 
 /* Main thread, once the worker has ended: logs, cache, saved recap, and the
- * result on screen (the book's view) or as a notice (anywhere else). */
+ * result on the book's page (when it is the view) and/or as a notice. With
+ * the app behind something else the page is updated too, since it comes back
+ * as it was if no book was read meanwhile; a notice tells the result either way. */
 static void finish_job(recap_screen *s)
 {
     PbrRecapJob *j = &s->job;
     const int ok = pbr_recap_job_stage(j) == PBR_JOB_DONE;
-    /* Back from another app the list is shown, so a notice tells the result. */
-    const int on_screen = job_on_screen(s) && !s->in_background;
+    const int on_page = job_on_screen(s);
     const int stored = record_job_result(s, ok);
     char detail[400];
     const char *title = NULL, *hint = NULL;
@@ -481,12 +482,13 @@ static void finish_job(recap_screen *s)
     if (j->failure == PBR_JOB_FAIL_CANCELLED) {
         /* As asked: no error and no notice. The book shows what it showed
          * before (its earlier recap, or "Create recap"). */
-        if (on_screen) recap_load_saved(s);
+        if (on_page) recap_load_saved(s);
         if (recap_screen_is_ours(s)) recap_redraw(s, 0);
-    } else if (on_screen) {
+    } else if (on_page && !s->in_background) {
         show_job_result(s, ok, stored, title, hint, detail);
     } else {
         char text[600];
+        if (on_page) show_job_result(s, ok, stored, title, hint, detail); /* drawn once back in front */
         if (ok) snprintf(text, sizeof text, pbr_tr(PBR_S_JOB_READY_BODY), recap_book_title(&j->book));
         else snprintf(text, sizeof text, "%s\n\n%s", recap_book_title(&j->book), hint);
         /* Repaints (the list loses "Creating recap...") and then shows the notice,

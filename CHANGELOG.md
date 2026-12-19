@@ -29,6 +29,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - On colour readers the app name on the start screen is shown in colour: "Story" in orange and "Back" in dark
   yellow. The name at the top of the screen stays black, and black-and-white readers show it in black as before.
 
+### Fixed
+
+- After pulling down the reader's status bar, or after its Wi-Fi window (for example when Wi-Fi was off and the
+  recap could not be created), the app reloaded and went back to the list. It now stays on the screen you were
+  on. It still starts over from the list when you come back after reading or opening a book.
+
 ## [1.1.0] - 2026-12-09
 
 Coming from 1.0.0, install this version by hand (copy `StoryBack.app` as in the README); from now on, later

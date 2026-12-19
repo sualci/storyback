@@ -116,10 +116,10 @@ typedef struct {
     int list_top, rows_per_page, row_h;
     recap_rect list_up, list_down;
 
-    /* LIST; reloaded from scratch when the app comes back to the front */
+    /* LIST; reloaded from scratch when the app comes back to the front and a
+     * book was read or opened meanwhile */
     int list_loaded;
-    int list_stale;            /* back to the front on a book's page: reload on going back to the list */
-    int in_background;         /* the reader switched to another app */
+    int in_background;         /* something else is in front (another app, the status bar) */
     char list_error[200];
     PbrBookPosition books[RECAP_MAX_BOOKS];
     int book_count, list_first;   /* list_first: first book shown */

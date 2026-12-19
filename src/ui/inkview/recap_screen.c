@@ -476,20 +476,29 @@ void recap_screen_background(recap_screen *s)
     s->needs_full = 1; /* another app takes the screen */
 }
 
-/* The firmware keeps the app running when the reader opens another one, and
- * brings it back as it was. Meanwhile books may have been read further, so
- * entering the app again starts over from a freshly loaded list. Except while
- * the recap of the book on screen is being created (back from the firmware's
- * Wi-Fi window, for instance): its page stays, and the list is loaded again
- * when going back to it. */
+/* The books in progress are exactly the ones loaded: nothing was read, opened
+ * or finished meanwhile. Asked to a fresh copy of the library, without the
+ * busy screen and covers of a full reload. */
+static int list_unchanged(const recap_screen *s)
+{
+    static PbrBookPosition now[RECAP_MAX_BOOKS]; /* ~80 KB: not on the stack */
+    size_t count = 0;
+    if (!s->list_loaded || s->list_error[0]) return 0;
+    if (pbr_position_recent(RECAP_FIRMWARE_DB, RECAP_TMP_DIR, now, RECAP_MAX_BOOKS, &count) != PBR_POS_OK) return 0;
+    /* Same query as the list: unchanged rows are filled byte for byte alike. */
+    return count == (size_t)s->book_count && memcmp(now, s->books, count * sizeof now[0]) == 0;
+}
+
+/* The firmware keeps the app running while something else is in front (the
+ * status bar pulled down, its Wi-Fi window, another app) and then brings it
+ * back. If no book was read or opened meanwhile, everything stays as it was;
+ * otherwise the app starts over from a freshly loaded list. */
 void recap_screen_foreground(recap_screen *s)
 {
-    const PbrBookPosition *b = recap_selected_book(s);
     if (!s->in_background || s->busy) return; /* not back from elsewhere (first start) */
     s->in_background = 0;
-    if (s->view == VIEW_BOOK && b && recap_job_for(s, b->book_id)) {
-        s->list_stale = 1; /* not now: the open book points into the list */
-        recap_redraw(s, 0);
+    if (list_unchanged(s)) {
+        if (recap_screen_is_ours(s)) recap_redraw(s, 0); /* else the dialog repaints when it closes */
         return;
     }
     recap_book_free_cover(s);
@@ -504,8 +513,6 @@ static void go_to_list(recap_screen *s)
 {
     recap_book_free_cover(s);
     s->view = VIEW_LIST;
-    if (s->list_stale) s->list_loaded = 0;
-    s->list_stale = 0;
     recap_screen_show(s); /* loads the list first when it is not loaded */
 }
 
