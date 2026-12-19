@@ -274,6 +274,7 @@ const char *pbr_ai_status_string(PbrAiStatus s)
     case PBR_AI_ERR_TRUNCATED: return "incomplete answer (token limit)";
     case PBR_AI_ERR_BAD_RESPONSE: return "invalid response";
     case PBR_AI_ERR_NO_MEMORY: return "out of memory";
+    case PBR_AI_ERR_CANCELLED: return "cancelled";
   }
   return "unknown error";
 }
@@ -297,6 +298,7 @@ const char *pbr_ai_status_hint(PbrAiStatus s)
     case PBR_AI_ERR_TRUNCATED:
     case PBR_AI_ERR_BAD_RESPONSE: return pbr_tr(PBR_S_HINT_BAD_RESPONSE);
     case PBR_AI_ERR_NO_MEMORY: return pbr_tr(PBR_S_HINT_NO_MEMORY);
+    case PBR_AI_ERR_CANCELLED: return ""; /* the user asked for it: nothing to fix */
   }
   return pbr_tr(PBR_S_HINT_DEFAULT);
 }
@@ -363,8 +365,21 @@ static PbrAiStatus map_transport(PbrHttpError e)
     case PBR_HTTP_ERR_TLS: return PBR_AI_ERR_TLS;
     case PBR_HTTP_ERR_TIMEOUT: return PBR_AI_ERR_TIMEOUT;
     case PBR_HTTP_ERR_TOO_LARGE: return PBR_AI_ERR_BAD_RESPONSE;
+    case PBR_HTTP_ERR_CANCELLED: return PBR_AI_ERR_CANCELLED;
     default: return PBR_AI_ERR_NETWORK;
   }
+}
+
+int pbr_ai_cancel_requested(const int *cancel)
+{
+  return cancel && __atomic_load_n(cancel, __ATOMIC_SEQ_CST) != 0;
+}
+
+static int cancelled(const PbrAiTransport *t, PbrAiResult *r)
+{
+  if (!pbr_ai_cancel_requested(t->cancel)) return 0;
+  set_msg(r, PBR_AI_ERR_CANCELLED, "cancelled by the user%s", NULL);
+  return 1;
 }
 
 static int generate(const PbrAiConfig *config, const PbrAiTransport *t, const char *earlier,
@@ -421,6 +436,8 @@ static int generate(const PbrAiConfig *config, const PbrAiTransport *t, const ch
     r->sent_bytes = len - from;
     r->sent_truncated = truncated;
     r->incremental = earlier != NULL;
+    r->attempts = attempt - 1; /* requests sent so far */
+    if (cancelled(t, r)) break; /* also after the wait above */
     r->attempts = attempt;
 
     t->http(t->http_ctx, url, headers, body, body_len, config->timeout_s, &resp);
@@ -432,6 +449,12 @@ static int generate(const PbrAiConfig *config, const PbrAiTransport *t, const ch
       else pbr_gemini_parse_response(resp.status, resp.body, resp.body_len, r);
     }
     pbr_http_response_free(&resp);
+    /* Cancelled meanwhile: a failure (the aborted transfer, or any other) is
+     * the cancellation, never retried. A full answer is left to the caller. */
+    if (r->status != PBR_AI_OK && pbr_ai_cancel_requested(t->cancel)) {
+      pbr_ai_result_free(r);
+      cancelled(t, r);
+    }
     if (r->status == PBR_AI_OK || !pbr_ai_status_transient(r->status)) break;
   }
 

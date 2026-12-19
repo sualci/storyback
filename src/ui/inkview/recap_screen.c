@@ -652,12 +652,19 @@ static void draw_recap_ready(recap_screen *s, const PbrBookPosition *b)
             SetFont(s->small_font, DGRAY);
             DrawTextRect(t->x + t->w - right_w, t->y, right_w, t->h, date, ALIGN_RIGHT | VALIGN_MIDDLE);
         }
+    } else if (recap_job_for(s, b->book_id) && recap_job_cancellable(s)) {
+        /* The new one is on its way: the earlier recap stays readable meanwhile,
+         * and the update can be stopped. */
+        SetFont(s->button_font, BLACK);
+        right_w = title_row_side_w(s, pbr_tr(PBR_S_BTN_CANCEL_UPDATE), px(s, 48));
+        s->cancel_button = make_rect(t->x + t->w - right_w, t->y, right_w, t->h);
+        draw_button(s, &s->cancel_button, s->button_font, pbr_tr(PBR_S_BTN_CANCEL_UPDATE), 0);
     } else if (recap_job_for(s, b->book_id)) {
-        /* The new one is on its way: the earlier recap stays readable meanwhile. */
+        /* Wi-Fi still connecting, or already cancelled and about to end. */
+        const char *label = pbr_tr(pbr_recap_job_cancelled(&s->job) ? PBR_S_JOB_CANCELLING : PBR_S_JOB_UPDATING);
         SetFont(s->body_font, DGRAY);
-        right_w = title_row_side_w(s, pbr_tr(PBR_S_JOB_UPDATING), px(s, 8));
-        DrawTextRect(t->x + t->w - right_w, t->y, right_w, t->h, pbr_tr(PBR_S_JOB_UPDATING),
-                     ALIGN_RIGHT | VALIGN_MIDDLE | DOTS);
+        right_w = title_row_side_w(s, label, px(s, 8));
+        DrawTextRect(t->x + t->w - right_w, t->y, right_w, t->h, label, ALIGN_RIGHT | VALIGN_MIDDLE | DOTS);
     } else {
         /* Read further since this recap: offer a new one for the current position. */
         SetFont(s->button_font, BLACK);
@@ -716,7 +723,8 @@ static void draw_recap_prompt(recap_screen *s)
 }
 
 /* The recap of this book is being created: what is being done, where the
- * "Create recap" text and button would be. The app stays usable meanwhile. */
+ * "Create recap" text would be, and "Cancel" in place of its button. The app
+ * stays usable meanwhile. */
 static void draw_job_progress(recap_screen *s)
 {
     const int flags = ALIGN_CENTER | VALIGN_TOP;
@@ -729,12 +737,18 @@ static void draw_job_progress(recap_screen *s)
     DrawTextRect(x, y, w, h, status, flags);
     y += h + px(s, 40);
     SetFont(s->body_font, DGRAY);
-    DrawTextRect(x, y, w, s->primary_button.y + s->primary_button.h - y, pbr_tr(PBR_S_JOB_BACKGROUND), flags);
+    DrawTextRect(x, y, w, s->primary_button.y - px(s, 30) - y, pbr_tr(PBR_S_JOB_BACKGROUND), flags);
+    /* Not while Wi-Fi connects (the app cannot take a tap then) nor once cancelled. */
+    if (recap_job_cancellable(s)) {
+        s->cancel_button = s->primary_button;
+        draw_button(s, &s->cancel_button, s->button_font, pbr_tr(PBR_S_BTN_CANCEL), 0);
+    }
 }
 
 static void draw_book(recap_screen *s)
 {
     const PbrBookPosition *b = recap_selected_book(s);
+    s->cancel_button = make_rect(0, 0, 0, 0); /* placed again below when shown */
     if (!b) return;
     draw_strip(s, b);
     if (s->state == RECAP_READY) draw_recap_ready(s, b);
@@ -1150,6 +1164,11 @@ static int tap(recap_screen *s, int x, int y)
             recap_finish(s);
             return 1;
         case VIEW_BOOK:
+            /* Only drawn while this book's recap job can be cancelled. */
+            if (s->cancel_button.w > 0 && in_rect(&s->cancel_button, x, y)) {
+                recap_cancel(s);
+                return 1;
+            }
             if (s->state != RECAP_READY) {
                 if (!in_rect(&s->primary_button, x, y)) return 0;
                 recap_create(s);

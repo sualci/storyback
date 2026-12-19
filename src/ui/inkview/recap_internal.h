@@ -84,6 +84,13 @@ void recap_create(recap_screen *s);
 int recap_job_for(const recap_screen *s, long book_id);
 /* What the running recap job is doing, for the screen; NULL when none. */
 const char *recap_job_status(const recap_screen *s);
+/* 1 when the running job can still be cancelled: its worker runs (not while
+ * Wi-Fi connects) and it was not cancelled yet. */
+int recap_job_cancellable(const recap_screen *s);
+/* Cancel button of the BOOK view: stops the running recap (the worker ends
+ * within about a second); nothing is saved and the screen goes back to what
+ * it showed before. */
+void recap_cancel(recap_screen *s);
 /* Menu > Test connection (no API key needed). */
 void recap_test_connection(recap_screen *s);
 /* Connects to Wi-Fi under a busy screen (blocking). Returns 1 when connected;

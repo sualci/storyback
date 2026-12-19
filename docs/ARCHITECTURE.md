@@ -64,7 +64,12 @@ copy of the book and of the session, with no InkView call. Its current step is a
 at the end joins the thread and does the rest there: logs, cache, saving the recap, and the result. Meanwhile
 the app stays usable: the book's page shows the step below the book data, with "(Running in the background)"
 (or "Updating..." over an earlier recap), the list shows "Creating recap..." on that book, and other books can
-be opened. One recap at a time. Coming back to the front (`EVT_FOREGROUND`, also after the firmware's Wi-Fi
+be opened. One recap at a time. Its **Cancel** button (or **Cancel update** in the title row over an earlier
+recap; not shown while Wi-Fi connects) sets the job's atomic `cancel` flag: the job checks it after each step,
+the AI layer before each attempt and after each retry wait (`PbrAiTransport.cancel`), and libcurl, through
+`CURLOPT_XFERINFOFUNCTION` (`PbrCurlCtx.cancel`, the same flag), aborts the transfer within about a second. The
+job then ends as `PBR_JOB_FAIL_CANCELLED` (also when the answer had already arrived) and the timer handles it like
+any other end, but saves nothing and shows no error. Coming back to the front (`EVT_FOREGROUND`, also after the firmware's Wi-Fi
 window) normally reloads the list, but not on the page of the book whose recap is being created: that page
 stays, and the list is reloaded when going back to it (`list_stale`).
 If the result is for a screen that is not on view, a notice (`Message`, closes by itself) says so; it waits

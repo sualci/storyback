@@ -106,8 +106,10 @@ typedef struct {
     recap_rect pressed;
     int pressed_square;        /* the pressed button is square (inverted whole), not a disc */
     int content_top;           /* first row below the header */
-    /* BOOK; update_button is placed when drawn (empty when not shown) */
-    recap_rect strip, recap_title_row, content, primary_button, update_button;
+    /* BOOK; update_button and cancel_button are placed when drawn (empty when
+     * not shown). Cancel stops this book's recap job: where "Create recap" is,
+     * or in the title row while an earlier recap is being updated. */
+    recap_rect strip, recap_title_row, content, primary_button, update_button, cancel_button;
     /* LIST: a vertical list to the bottom edge; rows_per_page full rows plus
      * the top of the next one; square "^" / "v" buttons in the bottom corners */
     int list_top, rows_per_page, row_h;

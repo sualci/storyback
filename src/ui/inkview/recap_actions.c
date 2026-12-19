@@ -347,6 +347,7 @@ int recap_job_for(const recap_screen *s, long book_id)
 const char *recap_job_status(const recap_screen *s)
 {
     if (!s->job_active) return NULL;
+    if (pbr_recap_job_cancelled(&s->job)) return pbr_tr(PBR_S_JOB_CANCELLING);
     switch (pbr_recap_job_stage(&s->job)) {
         case PBR_JOB_IDLE: return pbr_tr(PBR_S_BUSY_WIFI); /* the worker starts once connected */
         case PBR_JOB_CHECKING: return pbr_tr(PBR_S_BUSY_CHECK_POS);
@@ -360,6 +361,23 @@ static int job_on_screen(const recap_screen *s)
 {
     const PbrBookPosition *b = recap_selected_book(s);
     return s->view == VIEW_BOOK && b && b->book_id == s->job.book.book_id;
+}
+
+int recap_job_cancellable(const recap_screen *s)
+{
+    const PbrJobStage st = s->job_active ? pbr_recap_job_stage(&s->job) : PBR_JOB_IDLE;
+    /* IDLE: Wi-Fi still connecting on this thread; DONE / FAILED: already over. */
+    return (st == PBR_JOB_CHECKING || st == PBR_JOB_PREPARING || st == PBR_JOB_SENDING) &&
+           !pbr_recap_job_cancelled(&s->job);
+}
+
+/* The worker sees the flag between steps and libcurl within about a second;
+ * job_tick() then ends the job as usual. Meanwhile "Cancelling..." is shown. */
+void recap_cancel(recap_screen *s)
+{
+    if (!recap_job_cancellable(s)) return;
+    pbr_recap_job_cancel(&s->job);
+    if (recap_screen_is_ours(s)) recap_redraw(s, 0);
 }
 
 /* Error title, hint and detail of a failed job. */
@@ -401,7 +419,10 @@ static int record_job_result(recap_screen *s, int ok)
         saved_cache = pbr_recap_session_save(&s->session, RECAP_CACHE_FILE);
     pbr_recap_format(&s->report, s->text, sizeof s->text);
     write_log(s, saved_cache);
-    if (j->failure != PBR_JOB_FAIL_POSITION)
+    if (j->failure == PBR_JOB_FAIL_CANCELLED)
+        /* With the AI result only once a request was sent. */
+        write_ai_log(&j->cfg, &s->job_curl, "recap", j->ai.attempts > 0 ? &j->ai : NULL, "cancelled by the user");
+    else if (j->failure != PBR_JOB_FAIL_POSITION)
         write_ai_log(&j->cfg, &s->job_curl, "recap", j->failure == PBR_JOB_FAIL_READ ? NULL : &j->ai,
                      j->failure == PBR_JOB_FAIL_READ ? j->read_error : NULL);
     if (ok) {
@@ -455,7 +476,12 @@ static void finish_job(recap_screen *s)
     if (!ok) job_error(j, &title, &hint, detail, sizeof detail);
     /* The job is over before anything is drawn ("Creating recap..." goes away). */
     s->job_active = 0;
-    if (on_screen) {
+    if (j->failure == PBR_JOB_FAIL_CANCELLED) {
+        /* As asked: no error and no notice. The book shows what it showed
+         * before (its earlier recap, or "Create recap"). */
+        if (on_screen) recap_load_saved(s);
+        if (recap_screen_is_ours(s)) recap_redraw(s, 0);
+    } else if (on_screen) {
         show_job_result(s, ok, stored, title, hint, detail);
     } else {
         char text[600];
@@ -510,6 +536,7 @@ static void start_recap(recap_screen *s)
         snprintf(j->earlier_position, sizeof j->earlier_position, "%s", info.position);
     pbr_ai_config_load(&j->cfg, RECAP_CONFIG_FILE);
     make_transport(&j->cfg, &s->job_curl, &j->transport);
+    s->job_curl.cancel = &j->cancel; /* Cancel stops the request under way, too */
     j->session = s->session;
     s->job_active = 1; /* the stage stays IDLE while Wi-Fi connects */
 

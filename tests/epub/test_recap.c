@@ -783,6 +783,8 @@ typedef struct {
   int calls;
   long status;          /* HTTP status to answer */
   char sent[8192];      /* request body seen */
+  PbrRecapJob *cancel_during; /* the "user" cancels this job while the request runs */
+  int abort_transfer;   /* ...and the transport stops (PBR_HTTP_ERR_CANCELLED) */
 } JobFake;
 
 /* A Gemini generateContent answer whose text part is the recap JSON. */
@@ -802,6 +804,11 @@ static int job_http(void *ctx, const char *url, const char *const *headers, cons
   f->calls++;
   snprintf(f->sent, sizeof f->sent, "%.*s", (int)body_len, body ? body : "");
   memset(out, 0, sizeof *out);
+  if (f->cancel_during) pbr_recap_job_cancel(f->cancel_during);
+  if (f->abort_transfer) {
+    out->error = PBR_HTTP_ERR_CANCELLED;
+    return 0;
+  }
   out->error = PBR_HTTP_OK;
   out->status = f->status;
   out->body_len = f->status == 200 ? strlen(JOB_OK_BODY) : 2;
@@ -873,6 +880,61 @@ static void test_job(void)
   CHECK(pbr_recap_job_run(&j) == 1);
   pbr_recap_job_reset(&j);
   CHECK(pbr_recap_job_stage(&j) == PBR_JOB_IDLE && j.recap[0] == 0 && j.failure == PBR_JOB_FAIL_NONE);
+  pbr_recap_job_clear(&j);
+}
+
+static void test_job_cancel(void)
+{
+  const char *db = path_in("explorer-3.db");
+  PbrBookPosition list[4];
+  size_t n = 0;
+  static PbrRecapJob j;
+  JobFake f;
+
+  write_db(CFI_OK, 5000);
+  CHECK_POS(PBR_POS_OK, pbr_position_recent(db, g_dir, list, 4, &n));
+  if (n < 1) return;
+
+  /* Cancelled before it runs: ends after the position check, nothing is sent. */
+  job_setup(&j, &f, &list[0]);
+  CHECK(!pbr_recap_job_cancelled(&j));
+  pbr_recap_job_cancel(&j);
+  CHECK(pbr_recap_job_run(&j) == 0);
+  CHECK(pbr_recap_job_stage(&j) == PBR_JOB_FAILED && j.failure == PBR_JOB_FAIL_CANCELLED);
+  CHECK(f.calls == 0 && j.recap[0] == 0 && j.ai.attempts == 0);
+  pbr_recap_job_clear(&j);
+
+  /* Cancelled while the request runs, and the transport stops it: no retry. */
+  job_setup(&j, &f, &list[0]);
+  j.cfg.max_attempts = 3;
+  f.cancel_during = &j;
+  f.abort_transfer = 1;
+  CHECK(pbr_recap_job_run(&j) == 0);
+  CHECK(j.failure == PBR_JOB_FAIL_CANCELLED && j.ai.status == PBR_AI_ERR_CANCELLED);
+  CHECK(f.calls == 1 && j.recap[0] == 0);
+  pbr_recap_job_clear(&j);
+
+  /* Cancelled while the request runs, and the answer came anyway: dropped. */
+  job_setup(&j, &f, &list[0]);
+  f.cancel_during = &j;
+  CHECK(pbr_recap_job_run(&j) == 0);
+  CHECK(j.failure == PBR_JOB_FAIL_CANCELLED && j.ai.status == PBR_AI_OK && j.recap[0] == 0);
+  pbr_recap_job_clear(&j);
+
+  /* An AI error after cancelling is the cancellation too (no error to show). */
+  job_setup(&j, &f, &list[0]);
+  f.cancel_during = &j;
+  f.status = 503;
+  CHECK(pbr_recap_job_run(&j) == 0);
+  CHECK(j.failure == PBR_JOB_FAIL_CANCELLED && j.ai.status == PBR_AI_ERR_CANCELLED && f.calls == 1);
+  pbr_recap_job_clear(&j);
+
+  /* reset() clears the flag: the next recap runs normally. */
+  job_setup(&j, &f, &list[0]);
+  pbr_recap_job_cancel(&j);
+  pbr_recap_job_reset(&j);
+  CHECK(!pbr_recap_job_cancelled(&j));
+  CHECK(pbr_recap_job_run(&j) == 1 && f.calls == 1);
   pbr_recap_job_clear(&j);
 }
 
@@ -1018,6 +1080,7 @@ int main(int argc, char **argv)
   test_book_states();
   test_store();
   test_job();
+  test_job_cancel();
   test_job_update();
 
   {

@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- **Cancel** a recap while it is being created: on the book's page, below the progress message (or **Cancel
+  update** at the top of an earlier recap that is being updated). The request to the AI service stops within
+  about a second, nothing is saved, and the page shows again what it showed before. If the answer had already
+  arrived, it is discarded too. `recap_ai.log` records "cancelled by the user".
+
 ### Changed
 
 - **Update recap** now sends your saved recap and only the text you have read since it, instead of everything

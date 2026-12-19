@@ -14,8 +14,14 @@
  * Threading contract: the caller fills the inputs, then runs
  * pbr_recap_job_run() (typically in a worker thread) and does not touch the
  * job until pbr_recap_job_stage() reports DONE or FAILED, except for reading
- * the stage, which is safe from any thread, and reading `book`, which the job
- * only reads. */
+ * the stage, which is safe from any thread, reading `book`, which the job
+ * only reads, and pbr_recap_job_cancel(), which any thread may call.
+ *
+ * Cancelling: the job checks the flag after each step and passes it to the AI
+ * transport (transport.cancel; the libcurl context should get the same
+ * pointer, &job.cancel, to stop a request under way). A cancelled job ends
+ * FAILED with PBR_JOB_FAIL_CANCELLED and no recap, even if the answer had
+ * already arrived. */
 
 typedef enum {
   PBR_JOB_IDLE = 0,
@@ -30,7 +36,8 @@ typedef enum {
   PBR_JOB_FAIL_NONE = 0,
   PBR_JOB_FAIL_POSITION, /* report.ok == 0: see report.error, pbr_recap_error_hint() */
   PBR_JOB_FAIL_READ,     /* text extraction failed: see read_error */
-  PBR_JOB_FAIL_AI        /* the AI request failed: see ai.status / ai.message */
+  PBR_JOB_FAIL_AI,       /* the AI request failed: see ai.status / ai.message */
+  PBR_JOB_FAIL_CANCELLED /* pbr_recap_job_cancel(): whatever step it was in */
 } PbrJobFailure;
 
 typedef struct {
@@ -44,6 +51,9 @@ typedef struct {
    * since when that can be verified (see can_update() in pbr_recap_job.c). */
   char earlier_recap[16384];
   char earlier_position[1024];
+
+  /* shared: set by pbr_recap_job_cancel(), cleared by reset() */
+  int cancel;
 
   /* outputs */
   int stage;                 /* PbrJobStage; read it with pbr_recap_job_stage() */
@@ -65,6 +75,11 @@ PbrJobStage pbr_recap_job_stage(const PbrRecapJob *j);
 /* Marks a job as started (CHECKING) before its thread runs, so that it reads
  * as running at once. */
 void pbr_recap_job_mark_started(PbrRecapJob *j);
+
+/* Asks a running job to stop as soon as it can (any thread). It still ends
+ * through the stage (FAILED), so the caller handles it like any other end. */
+void pbr_recap_job_cancel(PbrRecapJob *j);
+int pbr_recap_job_cancelled(const PbrRecapJob *j);
 
 /* Frees the AI result and wipes the API key. Stage back to IDLE. */
 void pbr_recap_job_clear(PbrRecapJob *j);

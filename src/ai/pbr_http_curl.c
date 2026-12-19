@@ -57,9 +57,22 @@ static PbrHttpError map_curl(CURLcode c)
       return PBR_HTTP_ERR_TLS;
     case CURLE_WRITE_ERROR:
       return PBR_HTTP_ERR_TOO_LARGE;
+    case CURLE_ABORTED_BY_CALLBACK:
+      return PBR_HTTP_ERR_CANCELLED;
     default:
       return PBR_HTTP_ERR_OTHER;
   }
+}
+
+/* libcurl calls it about once a second even while it only waits for the
+ * answer; nonzero aborts the transfer (CURLE_ABORTED_BY_CALLBACK). */
+static int on_progress(void *user, curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultotal, curl_off_t ulnow)
+{
+  (void)dltotal;
+  (void)dlnow;
+  (void)ultotal;
+  (void)ulnow;
+  return pbr_ai_cancel_requested((const int *)user);
 }
 
 static int append_header(struct curl_slist **list, const char *header)
@@ -108,6 +121,11 @@ static CURL *open_handle(PbrCurlCtx *cc, const char *url, const char *const *hea
   curl_easy_setopt(h, CURLOPT_SSL_VERIFYHOST, 2L);
   curl_easy_setopt(h, CURLOPT_USERAGENT, "StoryBack/" STORYBACK_VERSION);
   if (cc && cc->ca_file && cc->ca_file[0]) curl_easy_setopt(h, CURLOPT_CAINFO, cc->ca_file);
+  if (cc && cc->cancel) {
+    curl_easy_setopt(h, CURLOPT_XFERINFOFUNCTION, on_progress);
+    curl_easy_setopt(h, CURLOPT_XFERINFODATA, (void *)cc->cancel);
+    curl_easy_setopt(h, CURLOPT_NOPROGRESS, 0L);
+  }
   return h;
 }
 

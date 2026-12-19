@@ -90,7 +90,8 @@ typedef enum {
   PBR_HTTP_ERR_TLS,     /* handshake / certificate verification */
   PBR_HTTP_ERR_TIMEOUT,
   PBR_HTTP_ERR_TOO_LARGE,
-  PBR_HTTP_ERR_OTHER
+  PBR_HTTP_ERR_OTHER,
+  PBR_HTTP_ERR_CANCELLED /* the caller's cancel flag stopped the transfer */
 } PbrHttpError;
 
 typedef struct {
@@ -132,7 +133,8 @@ typedef enum {
   PBR_AI_ERR_BLOCKED,      /* prompt or answer blocked by safety filters */
   PBR_AI_ERR_TRUNCATED,    /* answer cut by the token limit */
   PBR_AI_ERR_BAD_RESPONSE, /* unparseable / missing fields */
-  PBR_AI_ERR_NO_MEMORY
+  PBR_AI_ERR_NO_MEMORY,
+  PBR_AI_ERR_CANCELLED     /* the user cancelled (PbrAiTransport.cancel); never retried */
 } PbrAiStatus;
 
 const char *pbr_ai_status_string(PbrAiStatus s);
@@ -185,10 +187,19 @@ typedef struct {
   void *http_ctx;
   PbrSleepFn sleep;      /* NULL = no wait between attempts */
   void *sleep_ctx;
+  /* Optional (NULL: never cancelled): set to nonzero from another thread to
+   * stop the request. Checked before each attempt and after each wait; the
+   * transport may check it too and stop a transfer early
+   * (PBR_HTTP_ERR_CANCELLED). Read with pbr_ai_cancel_requested(). */
+  const int *cancel;
 } PbrAiTransport;
 
+/* 1 when *cancel is set (atomic read; NULL counts as not set). */
+int pbr_ai_cancel_requested(const int *cancel);
+
 /* Generates a recap of `text` (text already read). Retries transient errors
- * up to config->max_attempts with a short backoff. Always fills r; returns
+ * up to config->max_attempts with a short backoff. PBR_AI_ERR_CANCELLED when
+ * t->cancel is set before or during the request. Always fills r; returns
  * 1 when r->status == PBR_AI_OK. */
 int pbr_ai_generate_recap(const PbrAiConfig *config, const PbrAiTransport *t, const char *text,
                           size_t len, PbrAiResult *r);

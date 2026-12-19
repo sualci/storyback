@@ -11,6 +11,10 @@
 
 typedef struct {
   const char *ca_file; /* optional CURLOPT_CAINFO; NULL or "" = library default */
+  /* Optional: nonzero (set from another thread) stops the transfer within
+   * about a second, with PBR_HTTP_ERR_CANCELLED. Usually the same flag as
+   * PbrAiTransport.cancel. */
+  const int *cancel;
   char curl_version[96];
 } PbrCurlCtx;
 

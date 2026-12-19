@@ -86,10 +86,15 @@ static int fake_http(void *ctx, const char *url, const char *const *headers, con
   return 1;
 }
 
+/* Cancel flag for PbrAiTransport.cancel; with g_cancel_on_sleep the "user"
+ * cancels while the retry waits. */
+static int g_cancel, g_cancel_on_sleep;
+
 static void fake_sleep(void *ctx, unsigned ms)
 {
   (void)ms;
   ((Fake *)ctx)->sleeps++;
+  if (g_cancel_on_sleep) g_cancel = 1;
 }
 
 static PbrAiTransport transport(Fake *f)
@@ -518,6 +523,45 @@ static void test_generate(void)
     CHECK_STATUS(PBR_AI_ERR_TLS, r.status);
     CHECK(f.calls == 1);
     CHECK(strstr(r.message, "AIzaTESTKEY") == NULL);
+    pbr_ai_result_free(&r);
+    free(f.last_body);
+  }
+  /* Cancelled before the request: nothing is sent. */
+  {
+    Canned replies[] = {{PBR_HTTP_OK, 200, OK_BODY}};
+    Fake f = {replies, 1, 0, 0, "", "", NULL};
+    t = transport(&f);
+    t.cancel = &g_cancel;
+    g_cancel = 1;
+    CHECK(pbr_ai_generate_recap(&c, &t, "abc", 3, &r) == 0);
+    CHECK_STATUS(PBR_AI_ERR_CANCELLED, r.status);
+    CHECK(f.calls == 0 && r.attempts == 0);
+    CHECK(!pbr_ai_status_transient(PBR_AI_ERR_CANCELLED));
+    pbr_ai_result_free(&r);
+    g_cancel = 0;
+  }
+  /* Cancelled while waiting to retry a transient error: no second request. */
+  {
+    Canned replies[] = {{PBR_HTTP_ERR_TIMEOUT, 0, NULL}, {PBR_HTTP_OK, 200, OK_BODY}};
+    Fake f = {replies, 2, 0, 0, "", "", NULL};
+    t = transport(&f);
+    t.cancel = &g_cancel;
+    g_cancel_on_sleep = 1;
+    CHECK(pbr_ai_generate_recap(&c, &t, "abc", 3, &r) == 0);
+    CHECK_STATUS(PBR_AI_ERR_CANCELLED, r.status);
+    CHECK(f.calls == 1 && f.sleeps == 1 && r.attempts == 1);
+    pbr_ai_result_free(&r);
+    free(f.last_body);
+    g_cancel = g_cancel_on_sleep = 0;
+  }
+  /* The transport stopped the transfer: reported as cancelled, never retried. */
+  {
+    Canned replies[] = {{PBR_HTTP_ERR_CANCELLED, 0, NULL}};
+    Fake f = {replies, 1, 0, 0, "", "", NULL};
+    t = transport(&f); /* no flag here: the transport's own error is enough */
+    CHECK(pbr_ai_generate_recap(&c, &t, "abc", 3, &r) == 0);
+    CHECK_STATUS(PBR_AI_ERR_CANCELLED, r.status);
+    CHECK(f.calls == 1 && f.sleeps == 0);
     pbr_ai_result_free(&r);
     free(f.last_body);
   }
