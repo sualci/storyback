@@ -198,7 +198,8 @@ static int draw_cover(const recap_screen *s, const ibitmap *bm, int x, int y, in
     return y + h;
 }
 
-/* 1 on a colour screen (e.g. Verse Pro Color): colour covers and app name. 0
+/* 1 on a colour screen (e.g. Verse Pro Color): colour covers, and the app name
+ * in colour on the start screen. 0
  * on black-and-white ones, which stay as they were. InkView has no "is
  * colour" call, so this goes by the screen canvas: 24/32 bits per pixel on
  * colour screens, 8 on grey ones. No canvas counts as grey. */
@@ -208,7 +209,7 @@ static int color_screen(void)
     return c && c->depth >= 24;
 }
 
-/* Colours of the app name on colour screens, as 0xRRGGBB. */
+/* Colours of the app name on the start screen of colour readers, as 0xRRGGBB. */
 #define BRAND_DARK 0xE65100  /* orange */
 #define BRAND_LIGHT 0xF9A825 /* dark yellow */
 
@@ -219,8 +220,9 @@ static int screen_color(int rgb)
     return IvGetScreenModeInversion() ? rgb ^ 0xFFFFFF : rgb;
 }
 
-/* The app name, centred in `r` with `font`: on a colour screen "Story" in
- * orange and "Back" in dark yellow; black on other screens, as before. */
+/* The app name on the start screen, centred in `r` with `font`: on a colour
+ * screen "Story" in orange and "Back" in dark yellow; black on other screens.
+ * The header's name is always black (draw_header). */
 static void draw_app_name(const recap_rect *r, ifont *font)
 {
     static const char first[] = "Story", second[] = "Back"; /* STORYBACK_NAME */
@@ -264,7 +266,6 @@ static void draw_header(recap_screen *s)
     const recap_rect *h = &s->header;
     const recap_rect *buttons[] = {&s->back_button, &s->home_button, &s->refresh_button, &s->menu_button};
     ibitmap *icons[] = {s->icon_back, s->icon_home, s->icon_refresh, s->icon_menu};
-    recap_rect title;
     int left, right, side;
     size_t i;
 
@@ -274,8 +275,8 @@ static void draw_header(recap_screen *s)
     left = s->home_button.w + s->back_button.w; /* one of them, at the left edge */
     right = s->screen_w - (s->refresh_button.w > 0 ? s->refresh_button.x : s->menu_button.x);
     side = left > right ? left : right;
-    title = make_rect(side, h->y, h->w - 2 * side, h->h);
-    draw_app_name(&title, s->header_font);
+    SetFont(s->header_font, BLACK); /* black on every screen: only the start screen has the colour name */
+    DrawTextRect(side, h->y, h->w - 2 * side, h->h, STORYBACK_NAME, ALIGN_CENTER | VALIGN_MIDDLE);
     FillArea(0, h->y + h->h - 1, s->screen_w, 1, BLACK); /* 1 px, like the status bar's */
 }
 
