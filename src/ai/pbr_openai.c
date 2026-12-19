@@ -48,24 +48,11 @@ static void api_error(long http, const PbrJson *root, PbrAiResult *r)
   /* OpenAI: {"error":{"message","type","code"}}; some servers send a plain string. */
   const char *msg = pbr_json_string(pbr_json_get(err, "message"));
   const char *type = pbr_json_string(pbr_json_get(err, "type"));
-  PbrAiStatus st;
 
   if (!msg) msg = pbr_json_string(err);
-  if (http == 401 || http == 403) st = PBR_AI_ERR_AUTH;
-  else if (http == 404) st = PBR_AI_ERR_MODEL;
-  else if (http == 429) st = PBR_AI_ERR_QUOTA;
-  else if (http == 408) st = PBR_AI_ERR_TIMEOUT;
-  else if (http >= 500) st = PBR_AI_ERR_SERVER;
-  else st = PBR_AI_ERR_BAD_REQUEST;
-  r->status = st;
+  r->status = pbr_ai_http_error_status(http);
   snprintf(r->message, sizeof r->message, "%s%s%s", type ? type : "", type ? ": " : "",
            msg ? msg : "no details");
-}
-
-static long usage_value(const PbrJson *usage, const char *key)
-{
-  const PbrJson *v = pbr_json_get(usage, key);
-  return v && v->type == PBR_JSON_NUMBER ? (long)v->number : 0;
 }
 
 void pbr_openai_parse_response(long http, const char *body, size_t len, PbrAiResult *r)
@@ -89,8 +76,8 @@ void pbr_openai_parse_response(long http, const char *body, size_t len, PbrAiRes
     return;
   }
   usage = pbr_json_get(root, "usage");
-  r->prompt_tokens = usage_value(usage, "prompt_tokens");
-  r->output_tokens = usage_value(usage, "completion_tokens");
+  r->prompt_tokens = pbr_ai_json_long(usage, "prompt_tokens");
+  r->output_tokens = pbr_ai_json_long(usage, "completion_tokens");
 
   choice = pbr_json_at(pbr_json_get(root, "choices"), 0);
   if (!choice) {

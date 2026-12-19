@@ -6,6 +6,14 @@
 /* Header-only UTF-8 helpers shared by the EPUB analyzer and the AI provider.
  * Validation is strict: no overlongs, surrogates or code points > U+10FFFF. */
 
+/* 3 when s starts with a UTF-8 byte order mark (EF BB BF), else 0. */
+static inline size_t pbr_utf8_bom_len(const char *s, size_t len)
+{
+  return len >= 3 && (unsigned char)s[0] == 0xEF && (unsigned char)s[1] == 0xBB && (unsigned char)s[2] == 0xBF
+             ? 3
+             : 0;
+}
+
 /* Byte length announced by a lead byte (no validation). */
 static inline size_t pbr_utf8_char_len(unsigned char c)
 {

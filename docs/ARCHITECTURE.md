@@ -219,8 +219,9 @@ src/app/         verified session + cache (pbr_recap_session), stored recaps
                  (pbr_recap_job), registration in the apps menu (pbr_launcher)
                  and app updates (pbr_update)
 src/ai/          configuration, Gemini and OpenAI-compatible, retries, libcurl transport
-src/ui/inkview/  screens (recap_screen), pagination (recap_layout), actions
-                 (recap_actions), menu (recap_menu) and updates (recap_update)
+src/ui/inkview/  shared drawing, lifecycle and input (recap_screen), the list and
+                 book views (recap_list, recap_book), pagination (recap_layout),
+                 actions (recap_actions), menu (recap_menu) and updates (recap_update)
 src/main/        InkView entry point
 src/tools/       PC tools: epub_probe, recap_probe
 tests/epub/      PC tests

@@ -1,4 +1,4 @@
-/* Host tests for Phase 4: firmware position lookup (src/position) and the
+/* Host tests for the firmware position lookup (src/position) and the
  * position -> EPUB text glue (src/app). Each case builds a synthetic
  * explorer-3.db with SQLite and an EPUB with miniz, so no device data is
  * needed. The schema follows Better Stats plus what was seen on the B300
@@ -506,7 +506,7 @@ static void test_cache(void)
   CHECK(pbr_recap_session_save(&s2, cache) == 0);
 }
 
-/* Phase 5: "Lecturas en curso" list. */
+/* The list of books in progress. */
 static void test_recent(void)
 {
   const char *db = path_in("explorer-3.db");
@@ -643,7 +643,7 @@ static void test_book_states(void)
   CHECK_POS(PBR_POS_ERR_ARG, pbr_position_recent_states(db, g_dir, list, 8, &n, NULL, st, 7));
 }
 
-/* Phase 5: one saved recap per book, valid only for the same position/file. */
+/* One saved recap per book, valid only for the same position/file. */
 static void test_store(void)
 {
   char dir[700]; /* own copy: path_in() reuses its buffers */

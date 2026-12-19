@@ -17,11 +17,12 @@
  *          current position (paginated), or the one of an earlier position
  *          with an "Update recap" button, or the button to create it, or the
  *          last error with a retry button.
- * All logic lives in src/app, src/position and src/ai. The UI itself is split
- * into recap_screen.c (views and input), recap_layout.c (recap pagination),
- * recap_actions.c (verification, AI call, logs) and recap_menu.c (header
- * menu: AI settings, test connection, delete recaps, about); see recap_internal.h. Only the
- * functions below are used by main.c. */
+ * All logic lives in src/app, src/position and src/ai. The UI is split into
+ * recap_screen.c (shared drawing, lifecycle, input), recap_list.c and
+ * recap_book.c (the two views), recap_layout.c (recap pagination),
+ * recap_actions.c (recap job, Wi-Fi, logs), recap_menu.c (header menu) and
+ * recap_update.c (in-app updates); see recap_internal.h. Only the functions
+ * below are used by main.c. */
 
 /* Device paths. The firmware database is only ever read (copied byte by byte
  * into RECAP_TMP_DIR, see pbr_position_db.h). The app's own files live in
@@ -77,7 +78,7 @@ typedef struct {
 } recap_page;
 
 typedef struct {
-    int screen_w, screen_h, top;   /* top: first row below the status bar */
+    int screen_w, screen_h;        /* y = 0 is the first row below the status bar */
     int scale;                     /* shorter screen side; see recap_px() */
     ifont *header_font, *title_font, *heading_font, *body_font, *small_font, *button_font, *splash_font;
     ibitmap *logo;   /* launcher icon, for the start screen; ours, freed on exit */
@@ -98,7 +99,7 @@ typedef struct {
 
     /* layout, shared by every screen */
     recap_rect header;
-    /* set per view by layout_header(); a hidden button has an empty rect */
+    /* set per view by layout_header() (recap_screen.c); a hidden button has an empty rect */
     recap_rect back_button, home_button, refresh_button, menu_button;
     recap_rect footer_prev, footer_mid, footer_next;
     /* Icon shown inverted (white on black) while it is touched; empty when

@@ -6,6 +6,7 @@
 
 #include "../../third_party/miniz/miniz.h"
 #include "../common/pbr_buf.h"
+#include "../common/pbr_text.h"
 #include "../common/pbr_utf8.h"
 #include "pbr_cfi.h"
 #include "pbr_xml.h"
@@ -50,14 +51,6 @@ PbrExtractOptions pbr_extract_options_default(void)
 
 /* ---------- paths and ZIP access ---------- */
 
-static int hexval(char c)
-{
-  if (c >= '0' && c <= '9') return c - '0';
-  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-  return -1;
-}
-
 /* Resolves an href against `dir` ("" or ending in '/'). *external is set for
  * URLs with a scheme. '..' above the ZIP root is rejected. */
 static PbrStatus resolve_path(const char *dir, const char *href, char **out, int *external)
@@ -85,8 +78,8 @@ static PbrStatus resolve_path(const char *dir, const char *href, char **out, int
     if (c == '%') {
       int h1, h2;
       if (i + 2 >= n) { free(dec); return PBR_ERR_ZIP_ENTRY; }
-      h1 = hexval(href[i + 1]);
-      h2 = hexval(href[i + 2]);
+      h1 = pbr_hex_digit(href[i + 1]);
+      h2 = pbr_hex_digit(href[i + 2]);
       if (h1 < 0 || h2 < 0) { free(dec); return PBR_ERR_ZIP_ENTRY; }
       c = (char)(h1 * 16 + h2);
       i += 2;
@@ -429,7 +422,6 @@ static PbrStatus chunk_check(const PbrXmlNode *par, size_t chunk, unsigned long 
           boundary_done = 1;
         } else if (remaining == nu) {
           boundary_done = 1;
-          remaining = nu;
         } else {
           remaining -= nu;
         }
@@ -565,8 +557,6 @@ typedef struct {
   int midword;
 } Walk;
 
-static int is_ascii_ws(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'; }
-
 /* Appends up to `limit` UTF-16 units of s. Returns bytes consumed. */
 static size_t emit_units(Walk *w, const char *s, size_t len, unsigned long limit)
 {
@@ -574,7 +564,7 @@ static size_t emit_units(Walk *w, const char *s, size_t len, unsigned long limit
   unsigned long u = 0;
   while (i < len && u < limit && !w->err) {
     size_t n = pbr_utf8_char_len((unsigned char)s[i]);
-    if (n == 1 && is_ascii_ws(s[i])) {
+    if (n == 1 && pbr_is_html_space(s[i])) {
       w->pending_space = 1;
     } else {
       if (w->out.len > 0) {
@@ -625,7 +615,7 @@ static int walk_children(Walk *w, const PbrXmlNode *par)
         nu = (unsigned long)pbr_utf8_utf16_len(c->text, c->text_len);
         if (w->t_remaining < nu) {
           size_t used = emit_units(w, c->text, c->text_len, w->t_remaining);
-          w->midword = (used < c->text_len && !is_ascii_ws(c->text[used]));
+          w->midword = (used < c->text_len && !pbr_is_html_space(c->text[used]));
           w->t_remaining = 0;
           w->stopped = 1;
           return 1;

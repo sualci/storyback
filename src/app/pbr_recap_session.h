@@ -49,7 +49,7 @@ void pbr_recap_session_init(PbrRecapSession *s);
 int pbr_recap_session_refresh(PbrRecapSession *s, const char *db_path, const char *tmp_base,
                               PbrRecapReport *report);
 
-/* Phase 5: same as above for a book chosen from pbr_position_recent()
+/* Same as above for a book chosen from pbr_position_recent()
  * (the position is the one read from the database for that book). */
 int pbr_recap_session_refresh_book(PbrRecapSession *s, const PbrBookPosition *book,
                                    PbrRecapReport *report);
@@ -70,7 +70,7 @@ int pbr_recap_session_load(PbrRecapSession *s, const char *cache_path);
  * with a successful report is saved. */
 int pbr_recap_session_save(const PbrRecapSession *s, const char *cache_path);
 
-/* Phase 4b: re-extracts the full text read so far for the last successful
+/* Re-extracts the full text read so far for the last successful
  * refresh (same book, file size/mtime and CFI as s). Returns 1 and a
  * malloc'd NUL-terminated UTF-8 string in *text (free() it) or 0 with a
  * reason in err. Never returns text when the EPUB changed since the refresh. */

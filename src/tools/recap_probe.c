@@ -1,4 +1,4 @@
-/* PC/CLI front-end of the Phase 4 pipeline: reads the current book and its
+/* PC/CLI front-end of the position -> text pipeline: reads the current book and its
  * CFI from an explorer-3.db (or a copy taken from the device) and prints the
  * same report the device app writes to recap.log, plus the end of the text
  * read (never in the device log), to check where the text stops.

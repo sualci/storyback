@@ -1,6 +1,7 @@
 /* StoryBack UI actions: recap creation (AI settings check, consent, Wi-Fi,
  * then position check, text and request in a worker thread), the on-device
- * logs and the launcher entry. Drawing is delegated to recap_screen.c. */
+ * logs and the launcher entry. Drawing is left to the views (recap_book.c,
+ * recap_list.c). */
 #include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -305,20 +306,21 @@ static int connect_wifi(recap_screen *s, int inline_status, char *err, size_t n)
     return 0;
 }
 
-int recap_connect_wifi(recap_screen *s, char *err, size_t n)
-{
-    return connect_wifi(s, 0, err, n);
-}
-
-#define WIFI_TITLE pbr_tr(PBR_S_WIFI_TITLE)
-#define WIFI_HINT pbr_tr(PBR_S_WIFI_HINT)
-
-void recap_show_wifi_error(recap_screen *s, const char *err)
+/* The "Wi-Fi did not connect" dialog, with the firmware's reason. */
+static void show_wifi_error(recap_screen *s, const char *err)
 {
     static char msg[500]; /* Dialog() keeps the pointer */
-    snprintf(msg, sizeof msg, "%s\n\n%s", WIFI_HINT, err);
+    snprintf(msg, sizeof msg, "%s\n\n%s", pbr_tr(PBR_S_WIFI_HINT), err);
     recap_finish(s);
-    recap_dialog(s, ICON_WARNING, WIFI_TITLE, msg, "OK", NULL, NULL);
+    recap_dialog(s, ICON_WARNING, pbr_tr(PBR_S_WIFI_TITLE), msg, "OK", NULL, NULL);
+}
+
+int recap_connect_wifi(recap_screen *s)
+{
+    char err[200];
+    if (connect_wifi(s, 0, err, sizeof err)) return 1;
+    show_wifi_error(s, err);
+    return 0;
 }
 
 /* ---------- the recap job: worker thread + timer ----------
@@ -544,7 +546,7 @@ static void start_recap(recap_screen *s)
         write_ai_log(&j->cfg, &s->job_curl, "recap", NULL, err);
         pbr_recap_job_clear(j);
         s->job_active = 0;
-        set_error(s, WIFI_TITLE, WIFI_HINT, err);
+        set_error(s, pbr_tr(PBR_S_WIFI_TITLE), pbr_tr(PBR_S_WIFI_HINT), err);
         return;
     }
     pbr_recap_job_mark_started(j); /* busy from now on, before the thread runs */
@@ -604,6 +606,19 @@ void recap_show_ai_help(recap_screen *s)
 #define LEGACY_CONSENT "The user agreed to send the text read to Google Gemini."
 #define GEMINI_HOST "generativelanguage.googleapis.com"
 
+/* The configured AI host in `host`; 1 when config.txt is enough to try a
+ * request. The key is wiped from memory before returning. */
+static int configured_host(char *host, size_t n)
+{
+    PbrAiConfig cfg;
+    int ready;
+    pbr_ai_config_load(&cfg, RECAP_CONFIG_FILE);
+    ready = pbr_ai_config_ready(&cfg);
+    pbr_ai_endpoint_host(&cfg, host, n);
+    memset(cfg.api_key, 0, sizeof cfg.api_key);
+    return ready;
+}
+
 static int consent_given(const char *host)
 {
     char buf[256];
@@ -620,16 +635,13 @@ static int consent_given(const char *host)
 
 static void consent_handler(recap_screen *s, int button)
 {
-    PbrAiConfig cfg;
     char host[128];
     FILE *f;
     if (button != 1) {
         recap_redraw(s, 0); /* back to the book, nothing sent */
         return;
     }
-    pbr_ai_config_load(&cfg, RECAP_CONFIG_FILE);
-    pbr_ai_endpoint_host(&cfg, host, sizeof host);
-    memset(cfg.api_key, 0, sizeof cfg.api_key);
+    configured_host(host, sizeof host);
     if ((f = recap_open_data_file(RECAP_CONSENT_FILE, "w")) != NULL) {
         fprintf(f, "%s\n", host);
         fclose(f);
@@ -640,9 +652,7 @@ static void consent_handler(recap_screen *s, int button)
 
 void recap_create(recap_screen *s)
 {
-    PbrAiConfig cfg;
     char host[128];
-    int ready;
     static char consent_text[800]; /* Dialog() keeps the pointer */
     static char busy_text[400];
     const PbrBookPosition *b = recap_selected_book(s);
@@ -656,11 +666,7 @@ void recap_create(recap_screen *s)
         }
         return;
     }
-    pbr_ai_config_load(&cfg, RECAP_CONFIG_FILE);
-    ready = pbr_ai_config_ready(&cfg);
-    pbr_ai_endpoint_host(&cfg, host, sizeof host);
-    memset(cfg.api_key, 0, sizeof cfg.api_key);
-    if (!ready) {
+    if (!configured_host(host, sizeof host)) {
         ensure_config_file();
         recap_dialog(s, ICON_WARNING, pbr_tr(PBR_S_NOAI_TITLE), pbr_tr(PBR_S_NOAI_BODY), "OK", NULL, NULL);
         return;
@@ -693,7 +699,8 @@ void recap_test_connection(recap_screen *s)
     make_transport(&cfg, &cc, &t);
     if (!connect_wifi(s, 0, err, sizeof err)) {
         write_ai_log(&cfg, &cc, "connection test", NULL, err);
-        recap_show_wifi_error(s, err);
+        memset(cfg.api_key, 0, sizeof cfg.api_key);
+        show_wifi_error(s, err);
         return;
     }
     snprintf(busy, sizeof busy, pbr_tr(PBR_S_BUSY_TEST), host);

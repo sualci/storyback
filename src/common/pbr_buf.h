@@ -42,6 +42,33 @@ static inline int pbr_buf_append(PbrBuf *b, const char *s, size_t n)
 
 static inline int pbr_buf_putc(PbrBuf *b, char c) { return pbr_buf_append(b, &c, 1); }
 
+/* Appends code point `cp` (at most U+10FFFF, checked by the caller) as UTF-8. */
+static inline int pbr_buf_put_utf8(PbrBuf *b, unsigned long cp)
+{
+  char u[4];
+  size_t n;
+  if (cp < 0x80) {
+    u[0] = (char)cp;
+    n = 1;
+  } else if (cp < 0x800) {
+    u[0] = (char)(0xC0 | (cp >> 6));
+    u[1] = (char)(0x80 | (cp & 0x3F));
+    n = 2;
+  } else if (cp < 0x10000) {
+    u[0] = (char)(0xE0 | (cp >> 12));
+    u[1] = (char)(0x80 | ((cp >> 6) & 0x3F));
+    u[2] = (char)(0x80 | (cp & 0x3F));
+    n = 3;
+  } else {
+    u[0] = (char)(0xF0 | (cp >> 18));
+    u[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
+    u[2] = (char)(0x80 | ((cp >> 6) & 0x3F));
+    u[3] = (char)(0x80 | (cp & 0x3F));
+    n = 4;
+  }
+  return pbr_buf_append(b, u, n);
+}
+
 static inline void pbr_buf_free(PbrBuf *b)
 {
   free(b->p);

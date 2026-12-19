@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "../common/pbr_buf.h"
+#include "../common/pbr_text.h"
 #include "../common/pbr_utf8.h"
 
 #define PBR_XML_MAX_NODES 2000000u
@@ -92,30 +93,6 @@ static int entity_lookup(const char *name, size_t n, unsigned long *cp)
   return 0;
 }
 
-static int put_utf8(PbrBuf *b, unsigned long cp)
-{
-  char t[4];
-  size_t n;
-  if (cp < 0x80) { t[0] = (char)cp; n = 1; }
-  else if (cp < 0x800) {
-    t[0] = (char)(0xC0 | (cp >> 6));
-    t[1] = (char)(0x80 | (cp & 0x3F));
-    n = 2;
-  } else if (cp < 0x10000) {
-    t[0] = (char)(0xE0 | (cp >> 12));
-    t[1] = (char)(0x80 | ((cp >> 6) & 0x3F));
-    t[2] = (char)(0x80 | (cp & 0x3F));
-    n = 3;
-  } else {
-    t[0] = (char)(0xF0 | (cp >> 18));
-    t[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
-    t[2] = (char)(0x80 | ((cp >> 6) & 0x3F));
-    t[3] = (char)(0x80 | (cp & 0x3F));
-    n = 4;
-  }
-  return pbr_buf_append(b, t, n);
-}
-
 /* Decodes character data. A lone '&' is a hard XML error; an entity we cannot
  * map becomes U+FFFD and is flagged, because its true length is unknown. */
 static PbrStatus decode_chars(const char *s, size_t n, int is_text, PbrBuf *out, int *unknown)
@@ -157,7 +134,7 @@ static PbrStatus decode_chars(const char *s, size_t n, int is_text, PbrBuf *out,
         cp = 0xFFFD;
         if (unknown) *unknown = 1;
       }
-      if (!put_utf8(out, cp)) return PBR_ERR_NOMEM;
+      if (!pbr_buf_put_utf8(out, cp)) return PBR_ERR_NOMEM;
       i = j + 1;
     } else if (c == '\r' && is_text) {
       if (!pbr_buf_putc(out, '\n')) return PBR_ERR_NOMEM;
@@ -238,8 +215,6 @@ typedef struct {
   int root_closed;
 } Parser;
 
-static int is_ws(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'; }
-
 static int starts_with(const Parser *p, const char *lit)
 {
   size_t n = strlen(lit);
@@ -305,7 +280,7 @@ static PbrStatus parse_text(Parser *p, size_t end)
 
   if (!p->cur) {
     for (i = 0; i < n; i++)
-      if (!is_ws(s[i])) return PBR_ERR_XML;
+      if (!pbr_is_html_space(s[i])) return PBR_ERR_XML;
     p->pos = end;
     return PBR_OK;
   }
@@ -348,7 +323,7 @@ static PbrStatus parse_start_tag(Parser *p)
 
   if (p->root_closed) return PBR_ERR_XML;
   ns = i;
-  while (i < p->len && !is_ws(p->s[i]) && p->s[i] != '/' && p->s[i] != '>' && p->s[i] != '<' && p->s[i] != '=') i++;
+  while (i < p->len && !pbr_is_html_space(p->s[i]) && p->s[i] != '/' && p->s[i] != '>' && p->s[i] != '<' && p->s[i] != '=') i++;
   if (i == ns || i >= p->len) return PBR_ERR_XML;
   el = node_new(0);
   if (!el) return PBR_ERR_NOMEM;
@@ -363,19 +338,19 @@ static PbrStatus parse_start_tag(Parser *p)
     char q;
     PbrBuf vb = {0};
     PbrXmlAttr *na;
-    while (i < p->len && is_ws(p->s[i])) i++;
+    while (i < p->len && pbr_is_html_space(p->s[i])) i++;
     if (i >= p->len) { node_free(el); return PBR_ERR_XML; }
     if (p->s[i] == '>') { i++; break; }
     if (p->s[i] == '/' && i + 1 < p->len && p->s[i + 1] == '>') { selfclose = 1; i += 2; break; }
     as = i;
-    while (i < p->len && !is_ws(p->s[i]) && p->s[i] != '=' && p->s[i] != '>' && p->s[i] != '/' && p->s[i] != '<') i++;
+    while (i < p->len && !pbr_is_html_space(p->s[i]) && p->s[i] != '=' && p->s[i] != '>' && p->s[i] != '/' && p->s[i] != '<') i++;
     if (i == as) { node_free(el); return PBR_ERR_XML; }
     {
       size_t an = i - as;
-      while (i < p->len && is_ws(p->s[i])) i++;
+      while (i < p->len && pbr_is_html_space(p->s[i])) i++;
       if (i >= p->len || p->s[i] != '=') { node_free(el); return PBR_ERR_XML; }
       i++;
-      while (i < p->len && is_ws(p->s[i])) i++;
+      while (i < p->len && pbr_is_html_space(p->s[i])) i++;
       if (i >= p->len || (p->s[i] != '"' && p->s[i] != '\'')) { node_free(el); return PBR_ERR_XML; }
       q = p->s[i++];
       vs = i;
@@ -419,10 +394,10 @@ static PbrStatus parse_end_tag(Parser *p)
   size_t i = p->pos + 2, ns = i;
   size_t n;
   if (!p->cur) return PBR_ERR_XML;
-  while (i < p->len && !is_ws(p->s[i]) && p->s[i] != '>') i++;
+  while (i < p->len && !pbr_is_html_space(p->s[i]) && p->s[i] != '>') i++;
   n = i - ns;
   if (n != strlen(p->cur->name) || memcmp(p->s + ns, p->cur->name, n) != 0) return PBR_ERR_XML;
-  while (i < p->len && is_ws(p->s[i])) i++;
+  while (i < p->len && pbr_is_html_space(p->s[i])) i++;
   if (i >= p->len || p->s[i] != '>') return PBR_ERR_XML;
   p->pos = i + 1;
   p->cur = p->cur->parent;
@@ -436,22 +411,6 @@ static PbrStatus parse_end_tag(Parser *p)
  * ISO-8859-1 / Windows-1252 instead. Those are converted to UTF-8 first. Any
  * other encoding, or bytes that do not match the declared one, is rejected:
  * guessing could change character counts and move the reading position. */
-
-static int put_cp(PbrBuf *b, unsigned long cp)
-{
-  char u[4];
-  size_t n;
-  if (cp < 0x80) { u[0] = (char)cp; n = 1; }
-  else if (cp < 0x800) { u[0] = (char)(0xC0 | (cp >> 6)); u[1] = (char)(0x80 | (cp & 0x3F)); n = 2; }
-  else if (cp < 0x10000) {
-    u[0] = (char)(0xE0 | (cp >> 12)); u[1] = (char)(0x80 | ((cp >> 6) & 0x3F));
-    u[2] = (char)(0x80 | (cp & 0x3F)); n = 3;
-  } else {
-    u[0] = (char)(0xF0 | (cp >> 18)); u[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
-    u[2] = (char)(0x80 | ((cp >> 6) & 0x3F)); u[3] = (char)(0x80 | (cp & 0x3F)); n = 4;
-  }
-  return pbr_buf_append(b, u, n);
-}
 
 static PbrStatus utf16_to_utf8(const unsigned char *s, size_t len, int big_endian, PbrBuf *out)
 {
@@ -469,7 +428,7 @@ static PbrStatus utf16_to_utf8(const unsigned char *s, size_t len, int big_endia
     } else if (cu >= 0xDC00 && cu <= 0xDFFF) {
       return PBR_ERR_ENCODING;
     }
-    if (!put_cp(out, cu)) return PBR_ERR_NOMEM;
+    if (!pbr_buf_put_utf8(out, cu)) return PBR_ERR_NOMEM;
   }
   return PBR_OK;
 }
@@ -484,7 +443,7 @@ static PbrStatus cp1252_to_utf8(const unsigned char *s, size_t len, PbrBuf *out)
   size_t i;
   for (i = 0; i < len; i++) {
     unsigned long cp = s[i] >= 0x80 && s[i] < 0xA0 ? c1[s[i] - 0x80] : s[i];
-    if (!put_cp(out, cp)) return PBR_ERR_NOMEM;
+    if (!pbr_buf_put_utf8(out, cp)) return PBR_ERR_NOMEM;
   }
   return PBR_OK;
 }
@@ -538,12 +497,11 @@ static PbrStatus parse_utf8(const char *data, size_t len, PbrXmlDoc **out)
   Parser p;
   PbrStatus st = PBR_OK;
   PbrXmlDoc *doc;
+  const size_t bom = pbr_utf8_bom_len(data, len);
 
   memset(&p, 0, sizeof(p));
-  if (len >= 3 && (unsigned char)data[0] == 0xEF && (unsigned char)data[1] == 0xBB && (unsigned char)data[2] == 0xBF) {
-    data += 3;
-    len -= 3;
-  }
+  data += bom;
+  len -= bom;
   if (!pbr_utf8_valid(data, len)) return PBR_ERR_ENCODING;
   p.s = data;
   p.len = len;

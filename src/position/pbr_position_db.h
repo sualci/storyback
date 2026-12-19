@@ -51,7 +51,7 @@ typedef struct {
 PbrPosStatus pbr_position_current(const char *db_path, const char *tmp_base,
                                   PbrBookPosition *out);
 
-/* Phase 5: books "in progress" for the home list. Same snapshot rules as
+/* Books "in progress" for the home list. Same snapshot rules as
  * pbr_position_current(). Walks books_settings by opentime (newest first),
  * one entry per book, and keeps only books that are not completed, have an
  * EPUB CFI position, a readable EPUB file and at least PBR_POSITION_MIN_PAGES

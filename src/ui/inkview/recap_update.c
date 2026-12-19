@@ -67,7 +67,7 @@ static void close_handler(recap_screen *s, int button)
 static void install_handler(recap_screen *s, int button)
 {
     static char msg[700];
-    char err[200], busy[300], app[512];
+    char busy[300], app[512];
     PbrCurlCtx cc;
     PbrUpdateResult r;
     int ok;
@@ -77,10 +77,7 @@ static void install_handler(recap_screen *s, int button)
         return;
     }
     make_curl_ctx(&cc);
-    if (!recap_connect_wifi(s, err, sizeof err)) {
-        recap_show_wifi_error(s, err);
-        return;
-    }
+    if (!recap_connect_wifi(s)) return;
     snprintf(busy, sizeof busy, pbr_tr(PBR_S_BUSY_UPDATE_DOWNLOAD), g_release.version);
     recap_busy(s, busy);
     recap_self_path(app, sizeof app);
@@ -109,7 +106,6 @@ static void install_handler(recap_screen *s, int button)
 void recap_check_updates(recap_screen *s)
 {
     static char msg[700]; /* Dialog() keeps the pointer */
-    char err[200];
     PbrCurlCtx cc;
     PbrUpdateResult r;
 
@@ -126,10 +122,7 @@ void recap_check_updates(recap_screen *s)
         return;
     }
     make_curl_ctx(&cc);
-    if (!recap_connect_wifi(s, err, sizeof err)) {
-        recap_show_wifi_error(s, err);
-        return;
-    }
+    if (!recap_connect_wifi(s)) return;
     recap_busy(s, pbr_tr(PBR_S_BUSY_UPDATE_CHECK));
     pbr_update_check(pbr_http_curl, &cc, STORYBACK_VERSION, &g_release, &r);
     write_update_log("check", &r, &cc);

@@ -1,5 +1,5 @@
-/* Host tests for Phase 4b (src/ai): JSON reader/writer, configuration,
- * text selection, Gemini request/response handling and retry policy.
+/* Host tests for src/ai: JSON reader/writer, configuration, text selection,
+ * Gemini and OpenAI-compatible request/response handling and retry policy.
  * The HTTP transport is a fake that replays canned responses, so no network
  * or API key is needed. */
 #include <stdio.h>
@@ -633,58 +633,9 @@ static void test_generate(void)
   }
 }
 
-static char *slurp(const char *path)
+/* Every status has a plain-language hint. */
+static void test_status_hints(void)
 {
-  FILE *f = fopen(path, "rb");
-  char *buf = (char *)calloc(1, 4096);
-  size_t n;
-  if (!f) return buf;
-  n = fread(buf, 1, 4095, f);
-  buf[n] = 0;
-  fclose(f);
-  return buf;
-}
-
-/* Menu > Gemini settings writes config.txt through pbr_ai_config_set(). */
-static void test_config_set(const char *dir)
-{
-  char path[600];
-  char *t;
-  PbrAiConfig c;
-  FILE *f;
-
-  snprintf(path, sizeof path, "%s/test_config_set.txt", dir);
-  remove(path);
-  /* New file. */
-  CHECK(pbr_ai_config_set(path, "api_key", "AIzaNEWKEY1234567890") == 1);
-  CHECK(pbr_ai_config_load(&c, path) == 1 && strcmp(c.api_key, "AIzaNEWKEY1234567890") == 0);
-
-  /* Existing file: comments, other keys and line endings are kept; duplicates go. */
-  f = fopen(path, "wb");
-  fputs("\xEF\xBB\xBF# my notes\r\napi_key = OLD1234567890\r\nmax_chars=3000\r\n#api_key=commented\r\n"
-        "api_key=OLD2\r\nmodel=gemini-x",
-        f);
-  fclose(f);
-  CHECK(pbr_ai_config_set(path, "api_key", "AIzaNEWKEY1234567890") == 1);
-  t = slurp(path);
-  CHECK(strstr(t, "# my notes\r\n") && strstr(t, "max_chars=3000\r\n") && strstr(t, "#api_key=commented"));
-  CHECK(strstr(t, "api_key=AIzaNEWKEY1234567890\n") && !strstr(t, "OLD"));
-  free(t);
-  CHECK(pbr_ai_config_set(path, "model", "gemini-2.5-flash-lite") == 1);
-  CHECK(pbr_ai_config_load(&c, path) == 1);
-  CHECK(strcmp(c.model, "gemini-2.5-flash-lite") == 0 && strcmp(c.api_key, "AIzaNEWKEY1234567890") == 0);
-  CHECK(c.max_chars == 3000);
-
-  /* Invalid values are refused without touching the file; empty key removes it. */
-  CHECK(pbr_ai_config_set(path, "model", "../x?y") == -1);
-  CHECK(pbr_ai_config_set(path, "api_key", "has space") == -1);
-  CHECK(pbr_ai_config_set(path, "endpoint", "https://evil.test") == -1);
-  CHECK(pbr_ai_config_set(path, "api_key", "") == 1);
-  CHECK(pbr_ai_config_load(&c, path) == 1 && c.api_key[0] == 0 && strcmp(c.model, "gemini-2.5-flash-lite") == 0);
-  CHECK(pbr_ai_config_set("/nonexistent/dir/config.txt", "model", "m") == 0);
-  remove(path);
-
-  /* Every status has a plain-language hint. */
   CHECK(strstr(pbr_ai_status_hint(PBR_AI_ERR_AUTH), "API key") != NULL);
   CHECK(strstr(pbr_ai_status_hint(PBR_AI_ERR_TLS), "date and time") != NULL);
   CHECK(pbr_ai_status_hint(PBR_AI_ERR_NO_MEMORY)[0] != 0);
@@ -768,11 +719,11 @@ static void test_openai(void)
   CHECK_STATUS(PBR_AI_ERR_BAD_RESPONSE, r.status);
 }
 
-int main(int argc, char **argv)
+int main(void)
 {
   test_json();
   test_config();
-  test_config_set(argc > 1 ? argv[1] : ".");
+  test_status_hints();
   test_select_tail();
   test_request();
   test_request_update();

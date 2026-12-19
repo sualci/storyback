@@ -43,7 +43,7 @@ set_tests_properties(epub_probe PROPERTIES DEPENDS epub
 # No network: the HTTP transport is faked in the test.
 add_executable(test_ai test_ai.c)
 target_link_libraries(test_ai PRIVATE pbr_ai)
-add_test(NAME ai COMMAND test_ai ${CMAKE_CURRENT_BINARY_DIR})
+add_test(NAME ai COMMAND test_ai)
 
 # UI texts in every language (complete, same printf conversions) and language selection.
 add_executable(test_i18n test_i18n.c)
@@ -92,6 +92,6 @@ if(SQLite3_FOUND)
   target_compile_definitions(recap_probe PRIVATE _DEFAULT_SOURCE)
   target_link_libraries(recap_probe PRIVATE pbr_recap_core)
 else()
-  message(WARNING "SQLite3 development files not found: Phase 4 tests are skipped. "
+  message(WARNING "SQLite3 development files not found: the recap tests are skipped. "
                   "Install them with: sudo apt install libsqlite3-dev")
 endif()

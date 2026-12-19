@@ -4,6 +4,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "common/pbr_text.h"
+#include "common/pbr_utf8.h"
+
 typedef struct {
   const char *p, *end, *start;
   char *err;
@@ -49,31 +52,12 @@ static int hex4(const char *s, unsigned *out)
   unsigned v = 0;
   int i;
   for (i = 0; i < 4; i++) {
-    char c = s[i];
-    v <<= 4;
-    if (c >= '0' && c <= '9') v |= (unsigned)(c - '0');
-    else if (c >= 'a' && c <= 'f') v |= (unsigned)(c - 'a' + 10);
-    else if (c >= 'A' && c <= 'F') v |= (unsigned)(c - 'A' + 10);
-    else return 0;
+    int d = pbr_hex_digit(s[i]);
+    if (d < 0) return 0;
+    v = v << 4 | (unsigned)d;
   }
   *out = v;
   return 1;
-}
-
-static int put_utf8(PbrBuf *b, unsigned cp)
-{
-  char u[4];
-  size_t n;
-  if (cp < 0x80) { u[0] = (char)cp; n = 1; }
-  else if (cp < 0x800) { u[0] = (char)(0xC0 | (cp >> 6)); u[1] = (char)(0x80 | (cp & 0x3F)); n = 2; }
-  else if (cp < 0x10000) {
-    u[0] = (char)(0xE0 | (cp >> 12)); u[1] = (char)(0x80 | ((cp >> 6) & 0x3F));
-    u[2] = (char)(0x80 | (cp & 0x3F)); n = 3;
-  } else {
-    u[0] = (char)(0xF0 | (cp >> 18)); u[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
-    u[2] = (char)(0x80 | ((cp >> 6) & 0x3F)); u[3] = (char)(0x80 | (cp & 0x3F)); n = 4;
-  }
-  return pbr_buf_append(b, u, n);
 }
 
 /* Value of a one-character escape (\" \\ \/ \b \f \n \r \t). */
@@ -131,7 +115,7 @@ static int parse_string_raw(Parser *ps, PbrBuf *b)
         } else if (cp >= 0xDC00 && cp <= 0xDFFF) {
           cp = 0xFFFD; /* lone low surrogate */
         }
-        if (!put_utf8(b, cp)) { fail(ps, "out of memory"); return 0; }
+        if (!pbr_buf_put_utf8(b, cp)) { fail(ps, "out of memory"); return 0; }
         break;
       }
       default:
@@ -145,18 +129,25 @@ static int parse_string_raw(Parser *ps, PbrBuf *b)
 
 static PbrJson *parse_value(Parser *ps, int depth);
 
+/* Room for `cap` items (and keys, in an object). */
+static int reserve(PbrJson *c, size_t cap)
+{
+  PbrJson **ni = (PbrJson **)realloc(c->items, cap * sizeof *ni);
+  if (!ni) return 0;
+  c->items = ni;
+  if (c->type == PBR_JSON_OBJECT) {
+    char **nk = (char **)realloc(c->keys, cap * sizeof *nk);
+    if (!nk) return 0;
+    c->keys = nk;
+  }
+  return 1;
+}
+
 static int push_item(PbrJson *c, char *key, PbrJson *item, size_t *cap)
 {
   if (c->count == *cap) {
     size_t ncap = *cap ? *cap * 2 : 8;
-    PbrJson **ni = (PbrJson **)realloc(c->items, ncap * sizeof *ni);
-    if (!ni) return 0;
-    c->items = ni;
-    if (c->type == PBR_JSON_OBJECT) {
-      char **nk = (char **)realloc(c->keys, ncap * sizeof *nk);
-      if (!nk) return 0;
-      c->keys = nk;
-    }
+    if (!reserve(c, ncap)) return 0;
     *cap = ncap;
   }
   if (c->type == PBR_JSON_OBJECT) c->keys[c->count] = key;
@@ -313,10 +304,7 @@ PbrJson *pbr_json_parse(const char *text, size_t len, char *err, size_t err_n)
   ps.end = text + len;
   ps.err = err;
   ps.err_n = err_n;
-  /* Tolerate a UTF-8 BOM. */
-  if (len >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB &&
-      (unsigned char)text[2] == 0xBF)
-    ps.p += 3;
+  ps.p += pbr_utf8_bom_len(text, len); /* tolerated */
   v = parse_value(&ps, 0);
   if (!v) return NULL;
   skip_ws(&ps);
@@ -402,20 +390,6 @@ PbrJson *pbr_json_new_string(const char *s)
   return v;
 }
 
-/* Grows a container by one slot (parsed containers carry no spare capacity). */
-static int grow(PbrJson *c)
-{
-  PbrJson **ni = (PbrJson **)realloc(c->items, (c->count + 1) * sizeof *ni);
-  if (!ni) return 0;
-  c->items = ni;
-  if (c->type == PBR_JSON_OBJECT) {
-    char **nk = (char **)realloc(c->keys, (c->count + 1) * sizeof *nk);
-    if (!nk) return 0;
-    c->keys = nk;
-  }
-  return 1;
-}
-
 int pbr_json_object_set(PbrJson *obj, const char *key, PbrJson *val)
 {
   size_t i;
@@ -431,8 +405,9 @@ int pbr_json_object_set(PbrJson *obj, const char *key, PbrJson *val)
       return 1;
     }
   }
+  /* One slot more: parsed containers carry no spare capacity. */
   k = pbr_strndup(key, strlen(key));
-  if (!k || !grow(obj)) {
+  if (!k || !reserve(obj, obj->count + 1)) {
     free(k);
     pbr_json_free(val);
     return 0;
@@ -444,7 +419,7 @@ int pbr_json_object_set(PbrJson *obj, const char *key, PbrJson *val)
 
 int pbr_json_array_append(PbrJson *arr, PbrJson *val)
 {
-  if (!arr || arr->type != PBR_JSON_ARRAY || !val || !grow(arr)) {
+  if (!arr || arr->type != PBR_JSON_ARRAY || !val || !reserve(arr, arr->count + 1)) {
     pbr_json_free(val);
     return 0;
   }

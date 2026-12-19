@@ -9,6 +9,7 @@
 
 #include "../../third_party/miniz/miniz.h"
 #include "common/pbr_json.h"
+#include "common/pbr_text.h"
 
 const char *pbr_update_status_string(PbrUpdateStatus s)
 {
@@ -203,14 +204,6 @@ int pbr_update_check(PbrHttpFn http, void *http_ctx, const char *running_version
 
 /* ---------- install ---------- */
 
-static int hexval(char c)
-{
-  if (c >= '0' && c <= '9') return c - '0';
-  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-  return -1;
-}
-
 int pbr_update_parse_digest(const char *digest, unsigned char out[PBR_SHA256_SIZE])
 {
   unsigned char d[PBR_SHA256_SIZE];
@@ -218,7 +211,7 @@ int pbr_update_parse_digest(const char *digest, unsigned char out[PBR_SHA256_SIZ
   if (!digest || strncmp(digest, "sha256:", 7) != 0 || strlen(digest + 7) != 2 * PBR_SHA256_SIZE) return 0;
   digest += 7;
   for (k = 0; k < PBR_SHA256_SIZE; k++) {
-    int hi = hexval(digest[2 * k]), lo = hexval(digest[2 * k + 1]);
+    int hi = pbr_hex_digit(digest[2 * k]), lo = pbr_hex_digit(digest[2 * k + 1]);
     if (hi < 0 || lo < 0) return 0;
     d[k] = (unsigned char)(hi << 4 | lo);
   }

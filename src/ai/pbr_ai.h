@@ -3,7 +3,7 @@
 
 #include <stddef.h>
 
-/* Phase 4b: AI provider. No InkView, no libcurl here: the HTTP transport is a
+/* AI provider. No InkView, no libcurl here: the HTTP transport is a
  * function pointer (libcurl on the device, a fake in host tests).
  *
  * Anti-spoiler / privacy contract:
@@ -73,12 +73,6 @@ int pbr_ai_config_ready(const PbrAiConfig *c);
 /* Host part of the endpoint ("api.openai.com", "192.168.1.5:11434") for texts
  * shown to the user. */
 void pbr_ai_endpoint_host(const PbrAiConfig *c, char *out, size_t n);
-/* Sets `key` (only "api_key" or "model"; the app no longer edits settings
- * itself, the user edits config.txt) in the config file, keeping every
- * other line and comment. An empty api_key removes it. Creates the file if
- * needed (its folder must exist); atomic write. Returns 1 ok, 0 I/O error,
- * -1 invalid key or value (then nothing is written). */
-int pbr_ai_config_set(const char *path, const char *key, const char *value);
 /* "AIza...xyz9" style mask for logs; never prints the whole key. */
 void pbr_ai_mask_key(const char *key, char *out, size_t n);
 

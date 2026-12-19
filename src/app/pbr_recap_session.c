@@ -44,6 +44,13 @@ static int same_file(const PbrRecapSession *s, const struct stat *sb)
   return (long long)sb->st_size == s->file_size && (long long)sb->st_mtime == s->file_mtime;
 }
 
+/* The verified EPUB is still there, unchanged since the refresh. */
+static int file_unchanged(const PbrRecapSession *s)
+{
+  struct stat sb;
+  return stat(s->path, &sb) == 0 && same_file(s, &sb);
+}
+
 static int refresh_book(PbrRecapSession *s, const PbrBookPosition *bookp, PbrRecapReport *r);
 
 int pbr_recap_session_refresh(PbrRecapSession *s, const char *db_path, const char *tmp_base,
@@ -153,7 +160,6 @@ static int refresh_book(PbrRecapSession *s, const PbrBookPosition *bookp, PbrRec
 int pbr_recap_session_read_text(const PbrRecapSession *s, char **text, size_t *len, char *err,
                                 size_t err_n)
 {
-  struct stat sb;
   PbrExtractResult x;
   PbrStatus st;
   size_t spine_count = 0;
@@ -165,7 +171,7 @@ int pbr_recap_session_read_text(const PbrRecapSession *s, char **text, size_t *l
     snprintf(err, err_n, "%s", pbr_tr(PBR_S_READ_NO_POSITION));
     return 0;
   }
-  if (stat(s->path, &sb) != 0 || !same_file(s, &sb)) {
+  if (!file_unchanged(s)) {
     snprintf(err, err_n, "%s", pbr_tr(PBR_S_READ_EPUB_CHANGED));
     return 0;
   }
@@ -191,7 +197,6 @@ int pbr_recap_session_read_text(const PbrRecapSession *s, char **text, size_t *l
 int pbr_recap_session_text_since(const PbrRecapSession *s, const char *earlier, const char *text, size_t len,
                                  size_t *from)
 {
-  struct stat sb;
   PbrExtractResult x;
   size_t f;
   int ok;
@@ -199,7 +204,7 @@ int pbr_recap_session_text_since(const PbrRecapSession *s, const char *earlier, 
   *from = 0;
   if (!s || !s->valid || !s->report.ok || !earlier || !earlier[0] || !text) return 0;
   if (strcmp(earlier, s->position) == 0) return 0; /* nothing new; skips opening the EPUB */
-  if (stat(s->path, &sb) != 0 || !same_file(s, &sb)) return 0;
+  if (!file_unchanged(s)) return 0;
   /* Capped at len: a longer extraction cannot be a prefix, so it stops early
    * instead of building text that would be thrown away. */
   if (extract_before(s->path, earlier, len, &x, NULL) != PBR_OK) return 0;

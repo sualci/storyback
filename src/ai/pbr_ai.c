@@ -7,7 +7,6 @@
 
 #include "ai/pbr_gemini.h"
 #include "ai/pbr_openai.h"
-#include "common/pbr_buf.h"
 #include "common/pbr_i18n.h"
 #include "common/pbr_text.h"
 #include "common/pbr_utf8.h"
@@ -71,7 +70,7 @@ int pbr_ai_config_parse(PbrAiConfig *c, const char *text)
   const char *p = text;
   int model_set = 0;
   if (!text) return 0;
-  if ((unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF) p += 3;
+  p += pbr_utf8_bom_len(p, strlen(p));
   while (*p) {
     char line[1024];
     size_t n = strcspn(p, "\n");
@@ -160,88 +159,6 @@ int pbr_ai_config_load(PbrAiConfig *c, const char *path)
   buf[n] = 0;
   ok = pbr_ai_config_parse(c, buf);
   memset(buf, 0, sizeof buf); /* holds the API key */
-  return ok;
-}
-
-/* Key of a "key = value" line, or "" for blank lines and comments. */
-static void line_key(const char *line, size_t n, char *key, size_t key_n)
-{
-  char tmp[1024], *k, *eq;
-  if (n >= 3 && (unsigned char)line[0] == 0xEF && (unsigned char)line[1] == 0xBB &&
-      (unsigned char)line[2] == 0xBF) {
-    line += 3; /* BOM */
-    n -= 3;
-  }
-  if (n >= sizeof tmp) n = sizeof tmp - 1;
-  memcpy(tmp, line, n);
-  tmp[n] = 0;
-  key[0] = 0;
-  k = trim(tmp);
-  if (!*k || *k == '#' || *k == ';' || !(eq = strchr(k, '='))) return;
-  *eq = 0;
-  snprintf(key, key_n, "%s", trim(k));
-}
-
-int pbr_ai_config_set(const char *path, const char *key, const char *value)
-{
-  PbrBuf in = {0, 0, 0}, out = {0, 0, 0};
-  char tmp[1100], k[64], chunk[4096];
-  size_t n, pos = 0;
-  int written = 0, ok = 1, removing;
-  FILE *f;
-
-  if (!path || !key || !value || strlen(value) >= PBR_AI_KEY_MAX) return -1;
-  if (strcmp(key, "api_key") == 0) {
-    if (*value && !valid_key(value)) return -1;
-  } else if (strcmp(key, "model") == 0) {
-    if (!valid_model(value) || strlen(value) >= PBR_AI_MODEL_MAX) return -1;
-  } else {
-    return -1;
-  }
-  if (snprintf(tmp, sizeof tmp, "%s.tmp", path) >= (int)sizeof tmp) return 0;
-  removing = !*value;
-
-  if ((f = fopen(path, "rb")) != NULL) {
-    while (ok && (n = fread(chunk, 1, sizeof chunk, f)) > 0)
-      ok = in.len + n <= 65536 && pbr_buf_append(&in, chunk, n);
-    fclose(f);
-  }
-  /* Every line is kept except those setting `key`: the first becomes the new
-   * value, later ones are dropped (they would override it). */
-  while (ok && pos < in.len) {
-    size_t end = pos, next;
-    while (end < in.len && in.p[end] != '\n') end++;
-    next = end < in.len ? end + 1 : end;
-    line_key(in.p + pos, end - pos, k, sizeof k);
-    if (strcmp(k, key) != 0) {
-      ok = pbr_buf_append(&out, in.p + pos, next - pos);
-    } else if (!written && !removing) {
-      ok = pbr_buf_append(&out, key, strlen(key)) && pbr_buf_putc(&out, '=') &&
-           pbr_buf_append(&out, value, strlen(value)) && pbr_buf_putc(&out, '\n');
-      written = 1;
-    }
-    pos = next;
-  }
-  if (ok && !written && !removing) {
-    if (out.len && out.p[out.len - 1] != '\n') ok = pbr_buf_putc(&out, '\n');
-    ok = ok && pbr_buf_append(&out, key, strlen(key)) && pbr_buf_putc(&out, '=') &&
-         pbr_buf_append(&out, value, strlen(value)) && pbr_buf_putc(&out, '\n');
-  }
-  if (ok && (f = fopen(tmp, "wb")) != NULL) {
-    ok = (out.len == 0 || fwrite(out.p, 1, out.len, f) == out.len);
-    ok = fclose(f) == 0 && ok;
-    if (!ok || rename(tmp, path) != 0) {
-      remove(tmp);
-      ok = 0;
-    }
-  } else {
-    ok = 0;
-  }
-  /* The buffers may hold the key: wipe before freeing. */
-  if (in.p) memset(in.p, 0, in.cap);
-  if (out.p) memset(out.p, 0, out.cap);
-  pbr_buf_free(&in);
-  pbr_buf_free(&out);
   return ok;
 }
 

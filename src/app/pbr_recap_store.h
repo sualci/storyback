@@ -5,7 +5,7 @@
 
 #include "position/pbr_position_db.h"
 
-/* Phase 5: one saved recap per book, as a small text file
+/* One saved recap per book, as a small text file
  *   <dir>/<book_id>.txt
  *   "PBRRECAP3 <book_id> <epub_size> <epub_mtime> <created_unix> <cpage> <npage>\n<position>\n<recap text>"
  * Files of earlier versions ("PBRRECAP2", without the two page fields) are

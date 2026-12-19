@@ -142,14 +142,38 @@ char *pbr_gemini_build_request(const char *earlier, size_t earlier_len, const ch
   return b.p;
 }
 
+static int is_space(char c) { return c == ' ' || c == '\n' || c == '\r' || c == '\t'; }
+
+/* Moves [*s, *e) inwards past spaces, tabs and line breaks at both ends. */
+static void trim_span(const char **s, const char **e)
+{
+  while (*s < *e && is_space(**s)) (*s)++;
+  while (*e > *s && is_space((*e)[-1])) (*e)--;
+}
+
 static char *dup_trimmed(const char *s)
 {
   const char *e;
   if (!s) return NULL;
-  while (*s == ' ' || *s == '\n' || *s == '\r' || *s == '\t') s++;
   e = s + strlen(s);
-  while (e > s && (e[-1] == ' ' || e[-1] == '\n' || e[-1] == '\r' || e[-1] == '\t')) e--;
+  trim_span(&s, &e);
   return pbr_strndup(s, (size_t)(e - s));
+}
+
+PbrAiStatus pbr_ai_http_error_status(long http)
+{
+  if (http == 401 || http == 403) return PBR_AI_ERR_AUTH;
+  if (http == 404) return PBR_AI_ERR_MODEL;
+  if (http == 429) return PBR_AI_ERR_QUOTA;
+  if (http == 408) return PBR_AI_ERR_TIMEOUT;
+  if (http >= 500) return PBR_AI_ERR_SERVER;
+  return PBR_AI_ERR_BAD_REQUEST;
+}
+
+long pbr_ai_json_long(const PbrJson *obj, const char *key)
+{
+  const PbrJson *v = pbr_json_get(obj, key);
+  return v && v->type == PBR_JSON_NUMBER ? (long)v->number : 0;
 }
 
 static void api_error(long http, const PbrJson *root, PbrAiResult *r)
@@ -157,14 +181,7 @@ static void api_error(long http, const PbrJson *root, PbrAiResult *r)
   const PbrJson *err = pbr_json_get(root, "error");
   const char *msg = pbr_json_string(pbr_json_get(err, "message"));
   const char *status = pbr_json_string(pbr_json_get(err, "status"));
-  PbrAiStatus st;
-
-  if (http == 401 || http == 403) st = PBR_AI_ERR_AUTH;
-  else if (http == 404) st = PBR_AI_ERR_MODEL;
-  else if (http == 429) st = PBR_AI_ERR_QUOTA;
-  else if (http == 408) st = PBR_AI_ERR_TIMEOUT;
-  else if (http >= 500) st = PBR_AI_ERR_SERVER;
-  else st = PBR_AI_ERR_BAD_REQUEST;
+  PbrAiStatus st = pbr_ai_http_error_status(http);
 
   /* Gemini reports an invalid key as 400 INVALID_ARGUMENT + API_KEY_INVALID. */
   if (st == PBR_AI_ERR_BAD_REQUEST && msg && (strstr(msg, "API key") || strstr(msg, "API_KEY")))
@@ -178,11 +195,10 @@ static const char *strip_fences(const char *s, size_t *len)
 {
   /* Defensive: some models wrap JSON in ```json ... ``` despite the MIME type. */
   const char *e = s + *len;
-  while (s < e && (*s == ' ' || *s == '\n' || *s == '\r' || *s == '\t')) s++;
+  trim_span(&s, &e);
   if (e - s >= 3 && memcmp(s, "```", 3) == 0) {
     const char *nl = memchr(s, '\n', (size_t)(e - s));
     if (nl) s = nl + 1;
-    while (e > s && (e[-1] == ' ' || e[-1] == '\n' || e[-1] == '\r' || e[-1] == '\t')) e--;
     if (e - s >= 3 && memcmp(e - 3, "```", 3) == 0) e -= 3;
   }
   *len = (size_t)(e - s);
@@ -238,12 +254,6 @@ void pbr_ai_parse_recap_json(const char *text, size_t len, PbrAiResult *r)
   r->message[0] = 0;
 }
 
-static long usage_value(const PbrJson *usage, const char *key)
-{
-  const PbrJson *v = pbr_json_get(usage, key);
-  return v && v->type == PBR_JSON_NUMBER ? (long)v->number : 0;
-}
-
 void pbr_gemini_parse_response(long http, const char *body, size_t len, PbrAiResult *r)
 {
   char err[120];
@@ -267,8 +277,8 @@ void pbr_gemini_parse_response(long http, const char *body, size_t len, PbrAiRes
   }
 
   usage = pbr_json_get(root, "usageMetadata");
-  r->prompt_tokens = usage_value(usage, "promptTokenCount");
-  r->output_tokens = usage_value(usage, "candidatesTokenCount");
+  r->prompt_tokens = pbr_ai_json_long(usage, "promptTokenCount");
+  r->output_tokens = pbr_ai_json_long(usage, "candidatesTokenCount");
 
   block = pbr_json_string(pbr_json_get(pbr_json_get(root, "promptFeedback"), "blockReason"));
   cand = pbr_json_at(pbr_json_get(root, "candidates"), 0);

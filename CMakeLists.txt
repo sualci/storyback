@@ -65,6 +65,8 @@ file(WRITE ${CMAKE_BINARY_DIR}/generated/config_example.h
 add_executable(StoryBackApp
   src/main/main.c
   src/ui/inkview/recap_screen.c
+  src/ui/inkview/recap_list.c
+  src/ui/inkview/recap_book.c
   src/ui/inkview/recap_layout.c
   src/ui/inkview/recap_actions.c
   src/ui/inkview/recap_menu.c
