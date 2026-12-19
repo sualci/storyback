@@ -1,0 +1,170 @@
+/* Polish texts: T(ID, "text"), one per ID of pbr_i18n_strings.def.
+ * A text left out is shown in English. printf-style texts keep the
+ * conversions of the English text, in the same order. Past-tense verbs in the
+ * second person are gendered in Polish, so these texts avoid them. */
+
+/* ---- menu ---- */
+T(MENU_AI, "Ustawienia AI")
+T(MENU_TEST, "Testuj połączenie z AI")
+T(MENU_DELETE, "Usuń zapisane streszczenia")
+T(MENU_ABOUT, "O aplikacji %s")
+T(ABOUT_BODY,
+  "%s %s\n\nStreszczenia książek, które czytasz, aż do miejsca, w którym jesteś, bez spoilerów.\n\nAutor: %s\n%s\n(nowości i najnowsze wersje)")
+T(SAVED_RECAPS, "Zapisane streszczenia")
+T(DELETE_FAILED, "Nie udało się usunąć niektórych streszczeń.")
+T(DELETED_ONE, "Usunięto 1 streszczenie.")
+/* "Deleted recaps: %d", so that no plural form depends on the number. */
+T(DELETED_MANY, "Usunięte streszczenia: %d.")
+T(DELETE_BODY,
+  "Usunąć wszystkie zapisane streszczenia z tego czytnika, aby zwolnić miejsce?\n\nMożesz je utworzyć ponownie w każdej chwili (tekst zostanie wtedy znów wysłany do twojej usługi AI).")
+T(BTN_DELETE, "Usuń")
+T(BTN_CANCEL, "Anuluj")
+T(BTN_SEND, "Wyślij")
+
+/* ---- Menu > Check for updates ---- */
+T(MENU_UPDATE, "Sprawdź aktualizacje")
+T(UPDATE_TITLE, "Aktualizacje")
+T(BUSY_UPDATE_CHECK, "Sprawdzanie aktualizacji...")
+T(BUSY_UPDATE_DOWNLOAD, "Pobieranie i instalowanie StoryBack %s...\n\nTo może potrwać do minuty.")
+T(UPDATE_LATEST, "Masz najnowszą wersję StoryBack (%s).\n\nNajnowsza opublikowana wersja: %s.")
+T(UPDATE_AVAILABLE_TITLE, "Dostępna nowa wersja")
+T(UPDATE_AVAILABLE,
+  "Dostępny jest StoryBack %s. Masz wersję %s.\n\nNowości: %s\n\nPobrać i zainstalować go teraz przez Wi-Fi (%lu KB)?")
+T(UPDATE_MANUAL,
+  "Dostępny jest StoryBack %s. Masz wersję %s.\n\nTej wersji nie można zainstalować z aplikacji. Pobierz ją z %s i skopiuj StoryBack.app do folderu applications w czytniku.")
+T(BTN_INSTALL, "Zainstaluj")
+T(BTN_NOT_NOW, "Nie teraz")
+T(UPDATE_DONE_TITLE, "Aktualizacja zainstalowana")
+T(UPDATE_DONE,
+  "StoryBack %s jest zainstalowany. Zostanie użyty przy następnym otwarciu StoryBack.\n\nZamknąć teraz StoryBack?")
+T(UPDATE_RESTART, "StoryBack %s jest już zainstalowany. Zamknij StoryBack i otwórz go ponownie, aby z niego korzystać.")
+T(BTN_CLOSE, "Zamknij")
+T(BTN_LATER, "Później")
+T(UPDATE_CHECK_FAIL, "Nie udało się sprawdzić aktualizacji. %s\n\n(%s)")
+T(UPDATE_INSTALL_FAIL, "Nie udało się zainstalować aktualizacji. Twoja wersja (%s) się nie zmieniła. %s\n\n(%s)")
+T(UPD_HINT_NETWORK, "Sprawdź połączenie Wi-Fi i spróbuj ponownie.")
+T(UPD_HINT_TLS, "Bezpieczne połączenie nie powiodło się. Sprawdź, czy data i godzina w czytniku są prawidłowe.")
+T(UPD_HINT_TIMEOUT, "GitHub zbyt długo nie odpowiadał. Spróbuj ponownie za chwilę.")
+T(UPD_HINT_NO_RELEASE, "Nie znaleziono żadnej opublikowanej wersji.")
+T(UPD_HINT_RATE_LIMIT, "GitHub ogranicza liczbę zapytań. Spróbuj ponownie za godzinę.")
+T(UPD_HINT_MOVED,
+  "Strona z wersjami StoryBack została przeniesiona. Pobierz nową wersję ręcznie z nowej strony StoryBack.")
+T(UPD_HINT_BAD_RELEASE,
+  "Ta wersja nie została opublikowana w formie, którą aplikacja może zainstalować. Pobierz ją ręcznie ze strony z wersjami.")
+T(UPD_HINT_SERVER, "GitHub jest teraz niedostępny. Spróbuj ponownie później.")
+T(UPD_HINT_BAD_RESPONSE, "Nie udało się odczytać odpowiedzi z GitHuba. Spróbuj ponownie później.")
+T(UPD_HINT_CHECKSUM, "Pobrany plik jest uszkodzony lub niekompletny. Spróbuj ponownie.")
+T(UPD_HINT_NOT_APP, "Pobrany plik nie jest aplikacją StoryBack dla PocketBooka.")
+T(UPD_HINT_IO, "Nie udało się zapisać pliku w czytniku. Sprawdź, czy jest wolne miejsce, i spróbuj ponownie.")
+
+/* ---- list and book screens ---- */
+T(UNKNOWN_AUTHOR, "Nieznany autor")
+T(BUSY_LOOKING, "Szukanie twoich książek...")
+T(BUSY_COVERS, "Wczytywanie okładek...")
+T(BUSY_OPENING, "Otwieranie...")
+T(LIBRARY_ERROR,
+  "Nie udało się odczytać biblioteki czytnika (%s). Dotknij przycisku odświeżania, aby spróbować ponownie.")
+T(LIST_EMPTY,
+  "Brak rozpoczętych książek.\n\nOtwórz książkę EPUB i przeczytaj kilka stron. Potem wróć tutaj i dotknij przycisku odświeżania.")
+T(RECAP_SAVED, "Streszczenie zapisane")
+T(LIST_CREATING, "Tworzenie streszczenia...")
+T(STRIP_PAGE, "Strona %ld z %ld")
+T(LAST_READ, "Ostatnio czytana: %s")
+T(RECAP_UP_TO_PAGE, "Streszczenie do strony %ld")
+T(RECAP_UP_TO_POS, "Streszczenie do twojej pozycji")
+T(RECAP_EARLIER, "Streszczenie do wcześniejszego miejsca")
+T(BTN_UPDATE_RECAP, "Aktualizuj")
+T(PAGE_OF, "Strona %d z %d")
+T(BTN_TRY_AGAIN, "Spróbuj ponownie")
+T(NO_RECAP_TITLE, "Brak streszczenia do tego miejsca")
+T(NO_RECAP_BODY,
+  "StoryBack streszcza to, co masz już za sobą: fabułę, postacie i miejsce, w którym jesteś, bez spoilerów.\n\nPrzeczytany tekst jest wysyłany do usługi AI ustawionej w Menu > Ustawienia AI.")
+T(BTN_CREATE_RECAP, "Utwórz streszczenie")
+
+/* ---- recap section headings ---- */
+T(HEAD_SUMMARY, "Streszczenie")
+T(HEAD_CHARACTERS, "Postacie")
+T(HEAD_WHERE_LEFT, "Gdzie jesteś w książce")
+T(RECAP_SENT_NOTE, "(Wysłano %lu KB przeczytanego tekstu%s.)")
+T(RECAP_UPDATED_NOTE, "(Poprzednie streszczenie zaktualizowano o %lu KB nowo przeczytanego tekstu%s.)")
+T(RECAP_FINAL_PART, ", tylko końcowa część")
+
+/* ---- actions: progress, errors, dialogs ---- */
+T(BUSY_CHECK_POS, "Sprawdzanie twojej pozycji w książce...")
+T(BUSY_WIFI, "Łączenie z Wi-Fi...")
+T(BUSY_PREPARE, "Przygotowywanie przeczytanego tekstu...")
+T(BUSY_CREATING, "Tworzenie streszczenia...\n\nTo może potrwać do minuty.")
+T(BUSY_TEST, "Testowanie połączenia z %s...")
+T(JOB_UPDATING, "Aktualizowanie...")
+T(JOB_BACKGROUND, "(Działa w tle)")
+T(JOB_CANCELLING, "Anulowanie...")
+T(BTN_CANCEL_UPDATE, "Anuluj")
+T(JOB_READY_TITLE, "Streszczenie gotowe")
+T(JOB_READY_BODY, "%s\n\nOtwórz książkę na liście, aby je przeczytać.")
+T(JOB_BUSY_TITLE, "Trwa tworzenie streszczenia")
+T(JOB_BUSY_BODY, "Poczekaj, aż streszczenie „%s” będzie gotowe.")
+T(JOB_EXIT_BODY, "Streszczenie jest wciąż tworzone. Jeśli teraz wyjdziesz, zostanie utracone.\n\nWyjść mimo to?")
+T(BTN_LEAVE, "Wyjdź")
+T(WIFI_ERROR, "Błąd Wi-Fi %d%s%s")
+T(WIFI_TITLE, "Brak połączenia Wi-Fi")
+T(WIFI_HINT, "Włącz Wi-Fi i upewnij się, że w zasięgu jest znana sieć, a potem spróbuj ponownie.")
+T(ERR_POSITION_TITLE, "Nie udało się sprawdzić twojej pozycji")
+T(ERR_READ_TITLE, "Nie udało się odczytać książki")
+T(ERR_RECAP_TITLE, "Nie udało się utworzyć streszczenia")
+T(AI_NONE, "(brak)")
+T(AI_HELP_BODY,
+  "Aby skonfigurować AI, podłącz czytnik do komputera i edytuj ten plik:\n\nsystem/storyback/config.txt\n\nTam wybierasz usługę AI (host), model i swój token dostępu. Działa z Google Gemini, usługami zgodnymi z OpenAI i własną AI na domowym komputerze.\n\nPotrzebujesz pomocy? Zobacz %s\n\n")
+T(AI_NOW, "Obecna konfiguracja:\n- Usługa: %s\n- Model: %s\n- Token: %s")
+T(AI_TOKEN_SET, "ustawiony")
+T(AI_TOKEN_NONE, "nieustawiony")
+T(AI_NOW_NOT_SET, "Obecna konfiguracja:\n- Jeszcze nieskonfigurowana.")
+T(NOAI_TITLE, "Brak skonfigurowanej AI")
+T(NOAI_BODY,
+  "Żadna AI nie jest jeszcze skonfigurowana. Edytuj system/storyback/config.txt w czytniku, aby wybrać usługę, model i token (zobacz Menu > Ustawienia AI).")
+T(CONSENT_TITLE, "Wyślij przeczytany tekst")
+T(CONSENT_BODY,
+  "Przeczytana część książki zostanie wysłana do skonfigurowanej AI (%s), aby napisała streszczenie. Obowiązują warunki korzystania z tej usługi AI.\n\nWysłać teraz?")
+T(TEST_TITLE, "Test połączenia")
+T(TEST_OK, "Czytnik może połączyć się z %s%s.\n\n(%s)")
+T(TEST_SECURELY, " bezpiecznie")
+T(TEST_FAIL, "Nie udało się połączyć z %s. Sprawdź endpoint w config.txt (Menu > Ustawienia AI)%s.\n\n(%s)")
+T(TEST_FAIL_TLS, ". Jeśli Wi-Fi działa, sprawdź też, czy data i godzina w czytniku są prawidłowe")
+
+/* ---- AI status hints ---- */
+T(HINT_CONFIG, "Skonfiguruj usługę AI w Menu > Ustawienia AI.")
+T(HINT_INPUT, "Przed twoją pozycją nie ma jeszcze tekstu. Przeczytaj kilka stron i spróbuj ponownie.")
+T(HINT_NETWORK,
+  "Nie udało się połączyć z usługą AI. Sprawdź połączenie Wi-Fi (i endpoint w config.txt) i spróbuj ponownie.")
+T(HINT_TLS,
+  "Bezpieczne połączenie nie powiodło się. Sprawdź, czy data i godzina w czytniku są prawidłowe, i spróbuj ponownie.")
+T(HINT_TIMEOUT, "Usługa AI zbyt długo nie odpowiadała. Spróbuj ponownie za chwilę.")
+T(HINT_AUTH, "Usługa AI odrzuciła klucz API. Sprawdź api_key w config.txt (Menu > Ustawienia AI).")
+T(HINT_QUOTA,
+  "Osiągnięto limit użycia twojej usługi AI. Poczekaj minutę i spróbuj ponownie albo sprawdź swój plan.")
+T(HINT_MODEL, "Ten model jest niedostępny. Sprawdź model w config.txt (Menu > Ustawienia AI).")
+T(HINT_BAD_REQUEST,
+  "Usługa AI odrzuciła żądanie. Spróbuj ponownie później; jeśli to się powtarza, sprawdź model i endpoint w config.txt (Menu > Ustawienia AI).")
+T(HINT_SERVER, "Usługa AI jest chwilowo niedostępna. Spróbuj ponownie za kilka minut.")
+T(HINT_BLOCKED, "Usługa AI odmówiła streszczenia tego tekstu z powodu swoich filtrów treści.")
+T(HINT_BAD_RESPONSE, "Usługa AI zwróciła niepełną odpowiedź. Spróbuj ponownie.")
+T(HINT_NO_MEMORY, "W czytniku zabrakło pamięci. Zamknij inne aplikacje i spróbuj ponownie.")
+T(HINT_DEFAULT, "Spróbuj ponownie.")
+
+/* ---- position / EPUB error hints ---- */
+T(ERR_NO_POSITION,
+  "Czytnik nie zapisał jeszcze pozycji dla tej książki. Otwórz książkę, przewróć stronę, wróć do biblioteki i odśwież listę.")
+T(ERR_NOT_EPUB, "Obsługiwane są tylko książki EPUB.")
+T(ERR_NO_FILE, "Nie znaleziono w czytniku pliku EPUB tej książki.")
+T(ERR_LIBRARY, "Nie udało się odczytać biblioteki czytnika. Spróbuj ponownie za chwilę.")
+T(ERR_EPUB_IO, "Nie udało się otworzyć pliku EPUB tej książki.")
+T(ERR_EPUB_DRM, "Ta książka jest chroniona przez DRM, więc nie można odczytać jej tekstu.")
+T(ERR_EPUB_FORMAT, "Nie udało się odczytać tego pliku EPUB: jego format lub kodowanie nie są obsługiwane.")
+T(ERR_POS_NOT_EXACT,
+  "Nie udało się dokładnie ustalić twojej pozycji w tej książce, więc nic nie zostanie wysłane (aby uniknąć spoilerów). Przewróć stronę w książce i spróbuj ponownie.")
+T(ERR_GENERIC, "Coś poszło nie tak. Spróbuj ponownie.")
+
+/* ---- reading the text to send ---- */
+T(READ_NO_POSITION, "brak zweryfikowanej pozycji")
+T(READ_EPUB_CHANGED, "plik EPUB zmienił się od ostatniego odczytu: dotknij przycisku odświeżania")
+T(READ_UNVERIFIED, "%s (nie można zweryfikować pozycji)")
+T(READ_MISMATCH, "wyodrębniony tekst nie zgadza się ze zweryfikowanym: dotknij przycisku odświeżania")

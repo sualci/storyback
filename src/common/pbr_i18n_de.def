@@ -1,0 +1,171 @@
+/* German texts: T(ID, "text"), one per ID of pbr_i18n_strings.def.
+ * A text left out is shown in English. printf-style texts keep the
+ * conversions of the English text, in the same order. */
+
+/* ---- menu ---- */
+T(MENU_AI, "KI-Einstellungen")
+T(MENU_TEST, "KI-Verbindung testen")
+T(MENU_DELETE, "Gespeicherte Rückblicke löschen")
+T(MENU_ABOUT, "Über %s")
+T(ABOUT_BODY,
+  "%s %s\n\nRückblicke auf die Bücher, die Sie gerade lesen, bis zu der Stelle, an der Sie aufgehört haben, ohne Spoiler.\n\nVon %s\n%s\n(Neuigkeiten und neueste Versionen)")
+T(SAVED_RECAPS, "Gespeicherte Rückblicke")
+T(DELETE_FAILED, "Einige Rückblicke konnten nicht gelöscht werden.")
+T(DELETED_ONE, "1 Rückblick gelöscht.")
+T(DELETED_MANY, "%d Rückblicke gelöscht.")
+T(DELETE_BODY,
+  "Alle gespeicherten Rückblicke von diesem E-Reader löschen, um Speicherplatz freizugeben?\n\nSie können sie jederzeit neu erstellen (dabei wird der Text erneut an Ihren KI-Dienst gesendet).")
+T(BTN_DELETE, "Löschen")
+T(BTN_CANCEL, "Abbrechen")
+T(BTN_SEND, "Senden")
+
+/* ---- Menu > Check for updates ---- */
+T(MENU_UPDATE, "Nach Updates suchen")
+T(UPDATE_TITLE, "Updates")
+T(BUSY_UPDATE_CHECK, "Suche nach Updates...")
+T(BUSY_UPDATE_DOWNLOAD, "StoryBack %s wird heruntergeladen und installiert...\n\nDas kann bis zu einer Minute dauern.")
+T(UPDATE_LATEST, "Sie haben die neueste Version von StoryBack (%s).\n\nNeueste veröffentlichte Version: %s.")
+T(UPDATE_AVAILABLE_TITLE, "Neue Version verfügbar")
+T(UPDATE_AVAILABLE,
+  "StoryBack %s ist verfügbar. Sie haben Version %s.\n\nNeu: %s\n\nJetzt über WLAN herunterladen und installieren (%lu KB)?")
+T(UPDATE_MANUAL,
+  "StoryBack %s ist verfügbar. Sie haben Version %s.\n\nDiese Version kann nicht aus der App installiert werden. Laden Sie sie von %s herunter und kopieren Sie StoryBack.app in den Ordner applications des E-Readers.")
+T(BTN_INSTALL, "Installieren")
+T(BTN_NOT_NOW, "Nicht jetzt")
+T(UPDATE_DONE_TITLE, "Update installiert")
+T(UPDATE_DONE, "StoryBack %s ist installiert und wird beim nächsten Öffnen von StoryBack verwendet.\n\nStoryBack jetzt schließen?")
+T(UPDATE_RESTART, "StoryBack %s ist bereits installiert. Schließen Sie StoryBack und öffnen Sie es erneut, um es zu verwenden.")
+T(BTN_CLOSE, "Schließen")
+T(BTN_LATER, "Später")
+T(UPDATE_CHECK_FAIL, "Die Suche nach Updates ist fehlgeschlagen. %s\n\n(%s)")
+T(UPDATE_INSTALL_FAIL, "Das Update konnte nicht installiert werden. Ihre Version (%s) ist unverändert. %s\n\n(%s)")
+T(UPD_HINT_NETWORK, "Prüfen Sie die WLAN-Verbindung und versuchen Sie es erneut.")
+T(UPD_HINT_TLS, "Die sichere Verbindung ist fehlgeschlagen. Prüfen Sie, ob Datum und Uhrzeit des E-Readers stimmen.")
+T(UPD_HINT_TIMEOUT, "GitHub hat zu lange nicht geantwortet. Versuchen Sie es gleich noch einmal.")
+T(UPD_HINT_NO_RELEASE, "Es wurde keine veröffentlichte Version gefunden.")
+T(UPD_HINT_RATE_LIMIT, "GitHub begrenzt, wie oft es abgefragt werden kann. Versuchen Sie es in einer Stunde erneut.")
+T(UPD_HINT_MOVED,
+  "Die Versionsseite von StoryBack ist umgezogen. Laden Sie die neue Version manuell von der neuen Seite von StoryBack herunter.")
+T(UPD_HINT_BAD_RELEASE,
+  "Diese Version wurde nicht so veröffentlicht, dass die App sie installieren kann. Laden Sie sie manuell von der Versionsseite herunter.")
+T(UPD_HINT_SERVER, "GitHub ist gerade nicht erreichbar. Versuchen Sie es später erneut.")
+T(UPD_HINT_BAD_RESPONSE, "Die Antwort von GitHub konnte nicht gelesen werden. Versuchen Sie es später erneut.")
+T(UPD_HINT_CHECKSUM, "Die heruntergeladene Datei ist beschädigt oder unvollständig. Versuchen Sie es erneut.")
+T(UPD_HINT_NOT_APP, "Die heruntergeladene Datei ist kein StoryBack für PocketBook.")
+T(UPD_HINT_IO,
+  "Die Datei konnte nicht auf dem E-Reader gespeichert werden. Prüfen Sie, ob genug Speicherplatz frei ist, und versuchen Sie es erneut.")
+
+/* ---- list and book screens ---- */
+T(UNKNOWN_AUTHOR, "Unbekannter Autor")
+T(BUSY_LOOKING, "Ihre Bücher werden gesucht...")
+T(BUSY_COVERS, "Cover werden geladen...")
+T(BUSY_OPENING, "Wird geöffnet...")
+T(LIBRARY_ERROR,
+  "Die Bibliothek des E-Readers konnte nicht gelesen werden (%s). Tippen Sie auf die Schaltfläche zum Aktualisieren, um es erneut zu versuchen.")
+T(LIST_EMPTY,
+  "Keine angefangenen Bücher.\n\nÖffnen Sie ein EPUB-Buch und lesen Sie ein paar Seiten. Kommen Sie dann hierher zurück und tippen Sie auf die Schaltfläche zum Aktualisieren.")
+T(RECAP_SAVED, "Rückblick gespeichert")
+T(LIST_CREATING, "Rückblick wird erstellt...")
+T(STRIP_PAGE, "Seite %ld von %ld")
+T(LAST_READ, "Zuletzt gelesen: %s")
+T(RECAP_UP_TO_PAGE, "Rückblick bis Seite %ld")
+T(RECAP_UP_TO_POS, "Rückblick bis zu Ihrer Position")
+T(RECAP_EARLIER, "Rückblick bis zu einer früheren Stelle")
+T(BTN_UPDATE_RECAP, "Aktualisieren")
+T(PAGE_OF, "Seite %d von %d")
+T(BTN_TRY_AGAIN, "Erneut versuchen")
+T(NO_RECAP_TITLE, "Noch kein Rückblick bis zu dieser Stelle")
+T(NO_RECAP_BODY,
+  "StoryBack fasst zusammen, was Sie bisher gelesen haben: die Handlung, die Figuren und wo Sie aufgehört haben, ohne Spoiler.\n\nDer gelesene Text wird an den KI-Dienst gesendet, den Sie unter Menü > KI-Einstellungen eingerichtet haben.")
+T(BTN_CREATE_RECAP, "Rückblick erstellen")
+
+/* ---- recap section headings ---- */
+T(HEAD_SUMMARY, "Zusammenfassung")
+T(HEAD_CHARACTERS, "Figuren")
+T(HEAD_WHERE_LEFT, "Wo Sie aufgehört haben")
+T(RECAP_SENT_NOTE, "(%lu KB gelesener Text gesendet%s.)")
+T(RECAP_UPDATED_NOTE, "(Früherer Rückblick mit %lu KB neu gelesenem Text aktualisiert%s.)")
+T(RECAP_FINAL_PART, ", nur der letzte Teil")
+
+/* ---- actions: progress, errors, dialogs ---- */
+T(BUSY_CHECK_POS, "Ihre Position im Buch wird geprüft...")
+T(BUSY_WIFI, "WLAN wird verbunden...")
+T(BUSY_PREPARE, "Der gelesene Text wird vorbereitet...")
+T(BUSY_CREATING, "Ihr Rückblick wird erstellt...\n\nDas kann bis zu einer Minute dauern.")
+T(BUSY_TEST, "Verbindung zu %s wird getestet...")
+T(JOB_UPDATING, "Wird aktualisiert...")
+T(JOB_BACKGROUND, "(Läuft im Hintergrund)")
+T(JOB_CANCELLING, "Wird abgebrochen...")
+T(BTN_CANCEL_UPDATE, "Abbrechen")
+T(JOB_READY_TITLE, "Rückblick fertig")
+T(JOB_READY_BODY, "%s\n\nÖffnen Sie das Buch in der Liste, um ihn zu lesen.")
+T(JOB_BUSY_TITLE, "Ein Rückblick wird erstellt")
+T(JOB_BUSY_BODY, "Warten Sie, bis der Rückblick zu „%s“ fertig ist.")
+T(JOB_EXIT_BODY, "Ein Rückblick wird noch erstellt. Wenn Sie jetzt beenden, geht er verloren.\n\nTrotzdem beenden?")
+T(BTN_LEAVE, "Beenden")
+T(WIFI_ERROR, "WLAN-Fehler %d%s%s")
+T(WIFI_TITLE, "Keine WLAN-Verbindung")
+T(WIFI_HINT,
+  "Schalten Sie WLAN ein und achten Sie darauf, dass ein bekanntes Netz in Reichweite ist. Versuchen Sie es dann erneut.")
+T(ERR_POSITION_TITLE, "Ihre Position konnte nicht geprüft werden")
+T(ERR_READ_TITLE, "Das Buch konnte nicht gelesen werden")
+T(ERR_RECAP_TITLE, "Der Rückblick konnte nicht erstellt werden")
+T(AI_NONE, "(keins)")
+T(AI_HELP_BODY,
+  "Um die KI einzurichten, verbinden Sie den E-Reader mit einem Computer und bearbeiten Sie diese Datei:\n\nsystem/storyback/config.txt\n\nDort wählen Sie den KI-Dienst (Host), das Modell und Ihr Zugangstoken. Das funktioniert mit Google Gemini, OpenAI-kompatiblen Diensten und Ihrer eigenen KI auf einem Computer zu Hause.\n\nHilfe finden Sie unter %s\n\n")
+T(AI_NOW, "Aktuelle Konfiguration:\n- Dienst: %s\n- Modell: %s\n- Token: %s")
+T(AI_TOKEN_SET, "eingetragen")
+T(AI_TOKEN_NONE, "nicht eingetragen")
+T(AI_NOW_NOT_SET, "Aktuelle Konfiguration:\n- Noch nicht eingerichtet.")
+T(NOAI_TITLE, "Keine KI eingerichtet")
+T(NOAI_BODY,
+  "Es ist noch keine KI eingerichtet. Bearbeiten Sie system/storyback/config.txt auf dem E-Reader, um Dienst, Modell und Token zu wählen (siehe Menü > KI-Einstellungen).")
+T(CONSENT_TITLE, "Gelesenen Text senden")
+T(CONSENT_BODY,
+  "Ein Teil des Buches, den Sie bereits gelesen haben, wird an die eingerichtete KI (%s) gesendet, damit sie den Rückblick schreibt. Es gelten die Nutzungsbedingungen dieses KI-Dienstes.\n\nJetzt senden?")
+T(TEST_TITLE, "Verbindungstest")
+T(TEST_OK, "Der E-Reader erreicht %s%s.\n\n(%s)")
+T(TEST_SECURELY, " verschlüsselt")
+T(TEST_FAIL, "%s ist nicht erreichbar. Prüfen Sie den Endpoint in config.txt (Menü > KI-Einstellungen)%s.\n\n(%s)")
+T(TEST_FAIL_TLS, ". Wenn das WLAN funktioniert, prüfen Sie auch, ob Datum und Uhrzeit des E-Readers stimmen")
+
+/* ---- AI status hints ---- */
+T(HINT_CONFIG, "Richten Sie Ihren KI-Dienst unter Menü > KI-Einstellungen ein.")
+T(HINT_INPUT, "Vor Ihrer Position gibt es noch keinen Text. Lesen Sie ein paar Seiten und versuchen Sie es erneut.")
+T(HINT_NETWORK,
+  "Der KI-Dienst ist nicht erreichbar. Prüfen Sie die WLAN-Verbindung (und den Endpoint in config.txt) und versuchen Sie es erneut.")
+T(HINT_TLS,
+  "Die sichere Verbindung ist fehlgeschlagen. Prüfen Sie, ob Datum und Uhrzeit des E-Readers stimmen, und versuchen Sie es erneut.")
+T(HINT_TIMEOUT, "Der KI-Dienst hat zu lange nicht geantwortet. Versuchen Sie es gleich noch einmal.")
+T(HINT_AUTH, "Der KI-Dienst hat den API-Schlüssel abgelehnt. Prüfen Sie api_key in config.txt (Menü > KI-Einstellungen).")
+T(HINT_QUOTA,
+  "Das Nutzungslimit Ihres KI-Dienstes ist erreicht. Warten Sie eine Minute und versuchen Sie es erneut, oder prüfen Sie Ihren Tarif.")
+T(HINT_MODEL, "Dieses Modell ist nicht verfügbar. Prüfen Sie model in config.txt (Menü > KI-Einstellungen).")
+T(HINT_BAD_REQUEST,
+  "Der KI-Dienst hat die Anfrage abgelehnt. Versuchen Sie es später erneut; wenn es wieder passiert, prüfen Sie Modell und Endpoint in config.txt (Menü > KI-Einstellungen).")
+T(HINT_SERVER, "Der KI-Dienst ist vorübergehend nicht verfügbar. Versuchen Sie es in ein paar Minuten erneut.")
+T(HINT_BLOCKED, "Der KI-Dienst hat es wegen seiner Inhaltsfilter abgelehnt, diesen Text zusammenzufassen.")
+T(HINT_BAD_RESPONSE, "Der KI-Dienst hat eine unvollständige Antwort geliefert. Versuchen Sie es erneut.")
+T(HINT_NO_MEMORY, "Der Arbeitsspeicher des E-Readers ist voll. Schließen Sie andere Apps und versuchen Sie es erneut.")
+T(HINT_DEFAULT, "Versuchen Sie es erneut.")
+
+/* ---- position / EPUB error hints ---- */
+T(ERR_NO_POSITION,
+  "Der E-Reader hat für dieses Buch noch keine Position gespeichert. Öffnen Sie das Buch, blättern Sie eine Seite um, gehen Sie zurück zur Bibliothek und aktualisieren Sie die Liste.")
+T(ERR_NOT_EPUB, "Nur EPUB-Bücher werden unterstützt.")
+T(ERR_NO_FILE, "Die EPUB-Datei dieses Buches wurde auf dem E-Reader nicht gefunden.")
+T(ERR_LIBRARY, "Die Bibliothek des E-Readers konnte nicht gelesen werden. Versuchen Sie es gleich noch einmal.")
+T(ERR_EPUB_IO, "Die EPUB-Datei dieses Buches konnte nicht geöffnet werden.")
+T(ERR_EPUB_DRM, "Dieses Buch ist mit DRM geschützt, daher kann sein Text nicht gelesen werden.")
+T(ERR_EPUB_FORMAT,
+  "Diese EPUB-Datei konnte nicht gelesen werden, weil ihr Format oder ihre Kodierung nicht unterstützt wird.")
+T(ERR_POS_NOT_EXACT,
+  "Ihre Leseposition konnte in diesem Buch nicht genau bestimmt werden, deshalb wird nichts gesendet (um Spoiler zu vermeiden). Blättern Sie im Buch eine Seite um und versuchen Sie es erneut.")
+T(ERR_GENERIC, "Etwas ist schiefgelaufen. Versuchen Sie es erneut.")
+
+/* ---- reading the text to send ---- */
+T(READ_NO_POSITION, "keine geprüfte Position")
+T(READ_EPUB_CHANGED, "das EPUB hat sich seit dem letzten Lesen geändert: Tippen Sie auf die Schaltfläche zum Aktualisieren")
+T(READ_UNVERIFIED, "%s (die Position kann nicht geprüft werden)")
+T(READ_MISMATCH,
+  "der extrahierte Text stimmt nicht mit dem geprüften überein: Tippen Sie auf die Schaltfläche zum Aktualisieren")

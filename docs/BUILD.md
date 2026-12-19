@@ -107,7 +107,7 @@ project's code) and runs ctest. No SDK, device or network is needed: the HTTP tr
 | `epub` | ZIP, XML, CFI resolution, text before the position (including the anti-spoiler prefix test) |
 | `epub_probe` | Smoke test of the `epub_probe` CLI |
 | `ai` | Config file, Gemini and OpenAI-compatible requests/responses, retries, tail selection |
-| `i18n` | English/Spanish texts and language selection |
+| `i18n` | UI texts in every language (none missing, same printf conversions as English, short title-row buttons) and language selection |
 | `launcher` | Registration in `view.json` (title and icon) |
 | `recap` | Library database snapshot, session and cache, saved recaps, recap job. Needs SQLite headers |
 

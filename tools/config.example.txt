@@ -31,9 +31,10 @@ model=gemini-flash-latest
 #model=llama3.1:8b
 
 # ---------------------------------------------------------------- optional
-# Language of the app: en (English), es (Spanish) or auto (default: the
-# reader's own language, English if it is not supported). The recap itself is
-# always written in the language of the book.
+# Language of the app: en (English), es (Spanish), de (German), fr (French),
+# it (Italian), pl (Polish) or auto (default: the reader's own language,
+# English if it is not one of these). The recap itself is always written in
+# the language of the book.
 #language=auto
 
 # Maximum bytes of read text sent (only the most recent part).

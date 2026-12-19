@@ -21,7 +21,8 @@
 
 **StoryBack** is a native app for PocketBook e-readers that helps you get back into a book you left half-read.
 It asks the AI of your choice for a recap of **what you have read up to your exact position**, and nothing
-after it, so the recap cannot spoil what comes next. The app is available in English and Spanish.
+after it, so the recap cannot spoil what comes next. The app is available in English, Spanish, German, French,
+Italian and Polish.
 
 Version 1.1.0 — see [CHANGELOG.md](CHANGELOG.md).
 
@@ -172,7 +173,7 @@ Whichever service you choose, its own terms apply to what you send (see [Legal n
 | `endpoint` | Gemini / OpenAI URL | Base URL of the service (`https://`, or `http://` for a local server) |
 | `api_key` | none | Access token. Optional for local servers |
 | `model` | `gemini-flash-latest` | Model name. The default always points to Google's current Flash model; write a version (e.g. `gemini-3.5-flash`) to pin it. Required with `provider=openai` |
-| `language` | `auto` | App language: `en`, `es` or `auto` (the reader's language; English if unsupported) |
+| `language` | `auto` | App language: `en`, `es`, `de`, `fr`, `it`, `pl` or `auto` (the reader's language; English if unsupported) |
 | `max_chars` | `500000` | Bytes of read text sent at most (only the most recent part, about 80,000 words). Lower it for small local models |
 | `timeout` | `90` | Seconds per attempt |
 | `attempts` | `2` | Attempts for temporary errors |

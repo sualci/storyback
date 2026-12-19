@@ -1,243 +1,167 @@
-/* Every text shown to the user: X(ID, English, Spanish).
- * printf-style texts must use the same conversions in the same order in both
- * languages. Technical logs (recap.log, recap_ai.log) stay in English. */
+/* Every text shown to the user, in English: X(ID, English).
+ * This list defines the IDs (PBR_S_<ID>) and the English texts. English is
+ * also shown whenever another language has no text for an ID. The other
+ * languages live in pbr_i18n_<code>.def as T(ID, "text"); pbr_i18n.c says how
+ * to add one. printf-style texts must use the same conversions in the same
+ * order in every language (tests/epub/test_i18n.c checks it). Technical logs
+ * (recap.log, recap_ai.log) stay in English. */
 
 /* ---- menu ---- */
-X(MENU_AI, "AI settings", "Ajustes de IA")
-X(MENU_TEST, "Test AI connection", "Probar conexión IA")
-X(MENU_DELETE, "Delete saved recaps", "Borrar resúmenes guardados")
-X(MENU_ABOUT, "About %s", "Acerca de %s")
+X(MENU_AI, "AI settings")
+X(MENU_TEST, "Test AI connection")
+X(MENU_DELETE, "Delete saved recaps")
+X(MENU_ABOUT, "About %s")
 X(ABOUT_BODY,
-  "%s %s\n\nRecaps of the books you are reading, up to where you left off, without spoilers.\n\nBy %s\n%s\n(news and latest versions)",
-  "%s %s\n\nResúmenes de los libros que estás leyendo, hasta donde lo dejaste, sin spoilers.\n\nPor %s\n%s\n(novedades y últimas versiones)")
-X(SAVED_RECAPS, "Saved recaps", "Resúmenes guardados")
-X(DELETE_FAILED, "Some recaps could not be deleted.", "No se pudieron borrar algunos resúmenes.")
-X(DELETED_ONE, "1 recap deleted.", "1 resumen borrado.")
-X(DELETED_MANY, "%d recaps deleted.", "%d resúmenes borrados.")
+  "%s %s\n\nRecaps of the books you are reading, up to where you left off, without spoilers.\n\nBy %s\n%s\n(news and latest versions)")
+X(SAVED_RECAPS, "Saved recaps")
+X(DELETE_FAILED, "Some recaps could not be deleted.")
+X(DELETED_ONE, "1 recap deleted.")
+X(DELETED_MANY, "%d recaps deleted.")
 X(DELETE_BODY,
-  "Delete every saved recap from this reader to free space?\n\nYou can create them again at any time (that sends the text to your AI service again).",
-  "¿Borrar todos los resúmenes guardados de este lector para liberar espacio?\n\nPuedes crearlos de nuevo cuando quieras (eso vuelve a enviar el texto a tu servicio de IA).")
-X(BTN_DELETE, "Delete", "Borrar")
-X(BTN_CANCEL, "Cancel", "Cancelar")
-X(BTN_SEND, "Send", "Enviar")
+  "Delete every saved recap from this reader to free space?\n\nYou can create them again at any time (that sends the text to your AI service again).")
+X(BTN_DELETE, "Delete")
+X(BTN_CANCEL, "Cancel")
+X(BTN_SEND, "Send")
 
 /* ---- Menu > Check for updates ---- */
-X(MENU_UPDATE, "Check for updates", "Buscar actualizaciones")
-X(UPDATE_TITLE, "Updates", "Actualizaciones")
-X(BUSY_UPDATE_CHECK, "Checking for updates...", "Buscando actualizaciones...")
-X(BUSY_UPDATE_DOWNLOAD,
-  "Downloading and installing StoryBack %s...\n\nThis can take up to a minute.",
-  "Descargando e instalando StoryBack %s...\n\nPuede tardar hasta un minuto.")
-X(UPDATE_LATEST,
-  "You have the latest version of StoryBack (%s).\n\nLatest published version: %s.",
-  "Tienes la última versión de StoryBack (%s).\n\nÚltima versión publicada: %s.")
-X(UPDATE_AVAILABLE_TITLE, "New version available", "Nueva versión disponible")
+X(MENU_UPDATE, "Check for updates")
+X(UPDATE_TITLE, "Updates")
+X(BUSY_UPDATE_CHECK, "Checking for updates...")
+X(BUSY_UPDATE_DOWNLOAD, "Downloading and installing StoryBack %s...\n\nThis can take up to a minute.")
+X(UPDATE_LATEST, "You have the latest version of StoryBack (%s).\n\nLatest published version: %s.")
+X(UPDATE_AVAILABLE_TITLE, "New version available")
 X(UPDATE_AVAILABLE,
-  "StoryBack %s is available. You have version %s.\n\nWhat's new: %s\n\nDownload and install it now over Wi-Fi (%lu KB)?",
-  "Ya está disponible StoryBack %s. Tienes la versión %s.\n\nNovedades: %s\n\n¿Descargarla e instalarla ahora por Wi-Fi (%lu KB)?")
+  "StoryBack %s is available. You have version %s.\n\nWhat's new: %s\n\nDownload and install it now over Wi-Fi (%lu KB)?")
 X(UPDATE_MANUAL,
-  "StoryBack %s is available. You have version %s.\n\nThis version cannot be installed from the app. Download it from %s and copy StoryBack.app into the applications folder of the reader.",
-  "Ya está disponible StoryBack %s. Tienes la versión %s.\n\nEsta versión no se puede instalar desde la app. Descárgala de %s y copia StoryBack.app en la carpeta applications del lector.")
-X(BTN_INSTALL, "Install", "Instalar")
-X(BTN_NOT_NOW, "Not now", "Ahora no")
-X(UPDATE_DONE_TITLE, "Update installed", "Actualización instalada")
-X(UPDATE_DONE,
-  "StoryBack %s is installed. It starts the next time you open StoryBack.\n\nClose StoryBack now?",
-  "StoryBack %s está instalada. Se usará la próxima vez que abras StoryBack.\n\n¿Cerrar StoryBack ahora?")
-X(UPDATE_RESTART,
-  "StoryBack %s is already installed. Close StoryBack and open it again to use it.",
-  "StoryBack %s ya está instalada. Cierra StoryBack y vuelve a abrirla para usarla.")
-X(BTN_CLOSE, "Close", "Cerrar")
-X(BTN_LATER, "Later", "Más tarde")
-X(UPDATE_CHECK_FAIL, "Could not check for updates. %s\n\n(%s)", "No se pudo buscar actualizaciones. %s\n\n(%s)")
-X(UPDATE_INSTALL_FAIL,
-  "The update could not be installed. Your version (%s) has not changed. %s\n\n(%s)",
-  "No se pudo instalar la actualización. Tu versión (%s) no ha cambiado. %s\n\n(%s)")
-X(UPD_HINT_NETWORK, "Check the Wi-Fi connection and try again.", "Revisa la conexión Wi-Fi e inténtalo de nuevo.")
-X(UPD_HINT_TLS,
-  "The secure connection failed. Check that the date and time of the reader are correct.",
-  "Falló la conexión segura. Comprueba que la fecha y la hora del lector son correctas.")
-X(UPD_HINT_TIMEOUT, "GitHub took too long to answer. Try again in a moment.",
-  "GitHub tardó demasiado en responder. Inténtalo de nuevo en un momento.")
-X(UPD_HINT_NO_RELEASE, "No published version was found.", "No se encontró ninguna versión publicada.")
-X(UPD_HINT_RATE_LIMIT, "GitHub limits how often it can be asked. Try again in an hour.",
-  "GitHub limita cuántas veces se le puede preguntar. Inténtalo de nuevo dentro de una hora.")
-X(UPD_HINT_MOVED,
-  "StoryBack's releases page has moved. Download the new version by hand from StoryBack's new page.",
-  "La página de versiones de StoryBack se ha movido. Descarga la nueva versión a mano desde la nueva página de StoryBack.")
+  "StoryBack %s is available. You have version %s.\n\nThis version cannot be installed from the app. Download it from %s and copy StoryBack.app into the applications folder of the reader.")
+X(BTN_INSTALL, "Install")
+X(BTN_NOT_NOW, "Not now")
+X(UPDATE_DONE_TITLE, "Update installed")
+X(UPDATE_DONE, "StoryBack %s is installed. It starts the next time you open StoryBack.\n\nClose StoryBack now?")
+X(UPDATE_RESTART, "StoryBack %s is already installed. Close StoryBack and open it again to use it.")
+X(BTN_CLOSE, "Close")
+X(BTN_LATER, "Later")
+X(UPDATE_CHECK_FAIL, "Could not check for updates. %s\n\n(%s)")
+X(UPDATE_INSTALL_FAIL, "The update could not be installed. Your version (%s) has not changed. %s\n\n(%s)")
+X(UPD_HINT_NETWORK, "Check the Wi-Fi connection and try again.")
+X(UPD_HINT_TLS, "The secure connection failed. Check that the date and time of the reader are correct.")
+X(UPD_HINT_TIMEOUT, "GitHub took too long to answer. Try again in a moment.")
+X(UPD_HINT_NO_RELEASE, "No published version was found.")
+X(UPD_HINT_RATE_LIMIT, "GitHub limits how often it can be asked. Try again in an hour.")
+X(UPD_HINT_MOVED, "StoryBack's releases page has moved. Download the new version by hand from StoryBack's new page.")
 X(UPD_HINT_BAD_RELEASE,
-  "This version was not published in a form the app can install. Download it by hand from the releases page.",
-  "Esta versión no se publicó de forma que la app pueda instalarla. Descárgala a mano desde la página de versiones.")
-X(UPD_HINT_SERVER, "GitHub is not available right now. Try again later.",
-  "GitHub no está disponible ahora mismo. Inténtalo más tarde.")
-X(UPD_HINT_BAD_RESPONSE, "The answer from GitHub could not be read. Try again later.",
-  "No se pudo leer la respuesta de GitHub. Inténtalo más tarde.")
-X(UPD_HINT_CHECKSUM, "The downloaded file is damaged or incomplete. Try again.",
-  "El archivo descargado está dañado o incompleto. Inténtalo de nuevo.")
-X(UPD_HINT_NOT_APP, "The downloaded file is not StoryBack for PocketBook.",
-  "El archivo descargado no es StoryBack para PocketBook.")
-X(UPD_HINT_IO, "The file could not be saved on the reader. Check that there is free space and try again.",
-  "No se pudo guardar el archivo en el lector. Comprueba que hay espacio libre e inténtalo de nuevo.")
+  "This version was not published in a form the app can install. Download it by hand from the releases page.")
+X(UPD_HINT_SERVER, "GitHub is not available right now. Try again later.")
+X(UPD_HINT_BAD_RESPONSE, "The answer from GitHub could not be read. Try again later.")
+X(UPD_HINT_CHECKSUM, "The downloaded file is damaged or incomplete. Try again.")
+X(UPD_HINT_NOT_APP, "The downloaded file is not StoryBack for PocketBook.")
+X(UPD_HINT_IO, "The file could not be saved on the reader. Check that there is free space and try again.")
 
 /* ---- list and book screens ---- */
-X(UNKNOWN_AUTHOR, "Unknown author", "Autor desconocido")
-X(BUSY_LOOKING, "Looking for your books...", "Buscando tus libros...")
-X(BUSY_COVERS, "Loading covers...", "Cargando portadas...")
-X(BUSY_OPENING, "Opening...", "Abriendo...")
-X(LIBRARY_ERROR,
-  "The reader's library could not be read (%s). Tap the refresh button to try again.",
-  "No se pudo leer la biblioteca del lector (%s). Pulsa el botón de actualizar para reintentar.")
+X(UNKNOWN_AUTHOR, "Unknown author")
+X(BUSY_LOOKING, "Looking for your books...")
+X(BUSY_COVERS, "Loading covers...")
+X(BUSY_OPENING, "Opening...")
+X(LIBRARY_ERROR, "The reader's library could not be read (%s). Tap the refresh button to try again.")
 X(LIST_EMPTY,
-  "No books in progress.\n\nOpen an EPUB book and read a few pages. Then come back here and tap the refresh button.",
-  "No hay libros en curso.\n\nAbre un libro EPUB y lee unas páginas. Después vuelve aquí y pulsa el botón de actualizar.")
-X(RECAP_SAVED, "Recap saved", "Resumen guardado")
-X(LIST_CREATING, "Creating recap...", "Creando resumen...")
-X(STRIP_PAGE, "Page %ld of %ld", "Página %ld de %ld")
-X(LAST_READ, "Last read: %s", "Última lectura: %s")
-X(RECAP_UP_TO_PAGE, "Recap up to page %ld", "Resumen hasta la página %ld")
-X(RECAP_UP_TO_POS, "Recap up to your position", "Resumen hasta tu posición")
-X(RECAP_EARLIER, "Recap of an earlier point", "Resumen de un punto anterior")
-X(BTN_UPDATE_RECAP, "Update recap", "Actualizar resumen")
-X(PAGE_OF, "Page %d of %d", "Página %d de %d")
-X(BTN_TRY_AGAIN, "Try again", "Reintentar")
-X(NO_RECAP_TITLE, "No recap for this point yet", "Aún no hay resumen para este punto")
+  "No books in progress.\n\nOpen an EPUB book and read a few pages. Then come back here and tap the refresh button.")
+X(RECAP_SAVED, "Recap saved")
+X(LIST_CREATING, "Creating recap...")
+X(STRIP_PAGE, "Page %ld of %ld")
+X(LAST_READ, "Last read: %s")
+X(RECAP_UP_TO_PAGE, "Recap up to page %ld")
+X(RECAP_UP_TO_POS, "Recap up to your position")
+X(RECAP_EARLIER, "Recap of an earlier point")
+X(BTN_UPDATE_RECAP, "Update recap")
+X(PAGE_OF, "Page %d of %d")
+X(BTN_TRY_AGAIN, "Try again")
+X(NO_RECAP_TITLE, "No recap for this point yet")
 X(NO_RECAP_BODY,
-  "StoryBack summarizes what you have read so far: the plot, the characters and where you left off, without spoilers.\n\nThe text you have read is sent to the AI service you set up in Menu > AI settings.",
-  "StoryBack resume lo que has leído hasta ahora: la trama, los personajes y dónde lo dejaste, sin spoilers.\n\nEl texto que has leído se envía al servicio de IA que configuraste en Menú > Ajustes de IA.")
-X(BTN_CREATE_RECAP, "Create recap", "Crear resumen")
+  "StoryBack summarizes what you have read so far: the plot, the characters and where you left off, without spoilers.\n\nThe text you have read is sent to the AI service you set up in Menu > AI settings.")
+X(BTN_CREATE_RECAP, "Create recap")
 
 /* ---- recap section headings ---- */
-X(HEAD_SUMMARY, "Summary", "Resumen")
-X(HEAD_CHARACTERS, "Characters", "Personajes")
-X(HEAD_WHERE_LEFT, "Where you left off", "Dónde lo dejaste")
-X(RECAP_SENT_NOTE, "(Sent %lu KB of read text%s.)", "(Enviados %lu KB de texto leído%s.)")
-X(RECAP_UPDATED_NOTE, "(Earlier recap updated with %lu KB of newly read text%s.)",
-  "(Resumen anterior actualizado con %lu KB de texto leído nuevo%s.)")
-X(RECAP_FINAL_PART, ", final part only", ", solo la parte final")
+X(HEAD_SUMMARY, "Summary")
+X(HEAD_CHARACTERS, "Characters")
+X(HEAD_WHERE_LEFT, "Where you left off")
+X(RECAP_SENT_NOTE, "(Sent %lu KB of read text%s.)")
+X(RECAP_UPDATED_NOTE, "(Earlier recap updated with %lu KB of newly read text%s.)")
+X(RECAP_FINAL_PART, ", final part only")
 
 /* ---- actions: progress, errors, dialogs ---- */
-X(BUSY_CHECK_POS, "Checking your position in the book...", "Comprobando tu posición en el libro...")
-X(BUSY_WIFI, "Connecting to Wi-Fi...", "Conectando al Wi-Fi...")
-X(BUSY_PREPARE, "Preparing the text you have read...", "Preparando el texto que has leído...")
-X(BUSY_CREATING,
-  "Creating your recap...\n\nThis can take up to a minute.",
-  "Creando tu resumen...\n\nPuede tardar hasta un minuto.")
-X(BUSY_TEST, "Testing the connection to %s...", "Probando la conexión con %s...")
-X(JOB_UPDATING, "Updating...", "Actualizando...")
-X(JOB_BACKGROUND, "(Running in the background)", "(Ejecutándose en segundo plano)")
-X(JOB_CANCELLING, "Cancelling...", "Cancelando...")
-X(BTN_CANCEL_UPDATE, "Cancel update", "Cancelar actualización")
-X(JOB_READY_TITLE, "Recap ready", "Resumen listo")
-X(JOB_READY_BODY, "%s\n\nOpen the book in the list to read it.", "%s\n\nAbre el libro en la lista para leerlo.")
-X(JOB_BUSY_TITLE, "A recap is being created", "Se está creando un resumen")
-X(JOB_BUSY_BODY, "Wait until the recap of \"%s\" is ready.", "Espera a que esté listo el resumen de «%s».")
-X(JOB_EXIT_BODY,
-  "A recap is still being created. If you leave now, it is lost.\n\nLeave anyway?",
-  "Todavía se está creando un resumen. Si sales ahora, se perderá.\n\n¿Salir igualmente?")
-X(BTN_LEAVE, "Leave", "Salir")
-X(WIFI_ERROR, "Wi-Fi error %d%s%s", "Error de Wi-Fi %d%s%s")
-X(WIFI_TITLE, "No Wi-Fi connection", "Sin conexión Wi-Fi")
-X(WIFI_HINT,
-  "Turn Wi-Fi on and make sure a known network is in range, then try again.",
-  "Activa el Wi-Fi y comprueba que hay una red conocida al alcance; después inténtalo de nuevo.")
-X(ERR_POSITION_TITLE, "Your position could not be checked", "No se pudo comprobar tu posición")
-X(ERR_READ_TITLE, "The book could not be read", "No se pudo leer el libro")
-X(ERR_RECAP_TITLE, "The recap could not be created", "No se pudo crear el resumen")
-X(AI_NONE, "(none)", "(ninguno)")
+X(BUSY_CHECK_POS, "Checking your position in the book...")
+X(BUSY_WIFI, "Connecting to Wi-Fi...")
+X(BUSY_PREPARE, "Preparing the text you have read...")
+X(BUSY_CREATING, "Creating your recap...\n\nThis can take up to a minute.")
+X(BUSY_TEST, "Testing the connection to %s...")
+X(JOB_UPDATING, "Updating...")
+X(JOB_BACKGROUND, "(Running in the background)")
+X(JOB_CANCELLING, "Cancelling...")
+X(BTN_CANCEL_UPDATE, "Cancel update")
+X(JOB_READY_TITLE, "Recap ready")
+X(JOB_READY_BODY, "%s\n\nOpen the book in the list to read it.")
+X(JOB_BUSY_TITLE, "A recap is being created")
+X(JOB_BUSY_BODY, "Wait until the recap of \"%s\" is ready.")
+X(JOB_EXIT_BODY, "A recap is still being created. If you leave now, it is lost.\n\nLeave anyway?")
+X(BTN_LEAVE, "Leave")
+X(WIFI_ERROR, "Wi-Fi error %d%s%s")
+X(WIFI_TITLE, "No Wi-Fi connection")
+X(WIFI_HINT, "Turn Wi-Fi on and make sure a known network is in range, then try again.")
+X(ERR_POSITION_TITLE, "Your position could not be checked")
+X(ERR_READ_TITLE, "The book could not be read")
+X(ERR_RECAP_TITLE, "The recap could not be created")
+X(AI_NONE, "(none)")
 X(AI_HELP_BODY,
-  "To set up the AI, connect the reader to a computer and edit this file:\n\nsystem/storyback/config.txt\n\nThere you choose the AI service (host), the model and your access token. It works with Google Gemini, OpenAI-compatible services and your own AI running on a computer at home.\n\nNeed help? See %s\n\n",
-  "Para configurar la IA, conecta el lector a un ordenador y edita este archivo:\n\nsystem/storyback/config.txt\n\nAhí eliges el servicio de IA (host), el modelo y tu token de acceso. Funciona con Google Gemini, servicios compatibles con OpenAI y tu propia IA en un ordenador de casa.\n\n¿Necesitas ayuda? Mira %s\n\n")
-X(AI_NOW, "Current configuration:\n- Service: %s\n- Model: %s\n- Token: %s", "Configuración actual:\n- Servicio: %s\n- Modelo: %s\n- Token: %s")
-X(AI_TOKEN_SET, "set", "configurado")
-X(AI_TOKEN_NONE, "not set", "sin configurar")
-X(AI_NOW_NOT_SET, "Current configuration:\n- Not set up yet.", "Configuración actual:\n- Aún sin configurar.")
-X(NOAI_TITLE, "No AI configured", "IA sin configurar")
+  "To set up the AI, connect the reader to a computer and edit this file:\n\nsystem/storyback/config.txt\n\nThere you choose the AI service (host), the model and your access token. It works with Google Gemini, OpenAI-compatible services and your own AI running on a computer at home.\n\nNeed help? See %s\n\n")
+X(AI_NOW, "Current configuration:\n- Service: %s\n- Model: %s\n- Token: %s")
+X(AI_TOKEN_SET, "set")
+X(AI_TOKEN_NONE, "not set")
+X(AI_NOW_NOT_SET, "Current configuration:\n- Not set up yet.")
+X(NOAI_TITLE, "No AI configured")
 X(NOAI_BODY,
-  "No AI is set up yet. Edit system/storyback/config.txt on the reader to choose the service, model and token (see Menu > AI settings).",
-  "Todavía no hay ninguna IA configurada. Edita system/storyback/config.txt en el lector para elegir el servicio, el modelo y el token (mira Menú > Ajustes de IA).")
-X(CONSENT_TITLE, "Send the text you have read", "Enviar el texto que has leído")
+  "No AI is set up yet. Edit system/storyback/config.txt on the reader to choose the service, model and token (see Menu > AI settings).")
+X(CONSENT_TITLE, "Send the text you have read")
 X(CONSENT_BODY,
-  "A part of the book you have read will be sent to the configured AI (%s) to write the recap. The terms and conditions of that AI service apply.\n\nSend now?",
-  "Una parte del libro que has leído se enviará a la IA configurada (%s) para escribir el resumen. Se aplican los términos y condiciones de ese servicio de IA.\n\n¿Enviar ahora?")
-X(TEST_TITLE, "Connection test", "Prueba de conexión")
-X(TEST_OK, "The reader can reach %s%s.\n\n(%s)", "El lector puede conectar con %s%s.\n\n(%s)")
-X(TEST_SECURELY, " securely", " de forma segura")
-X(TEST_FAIL,
-  "%s could not be reached. Check the endpoint in config.txt (Menu > AI settings)%s.\n\n(%s)",
-  "No se pudo conectar con %s. Revisa el endpoint en config.txt (Menú > Ajustes de IA)%s.\n\n(%s)")
-X(TEST_FAIL_TLS,
-  ". If Wi-Fi works, also check that the date and time of the reader are correct",
-  ". Si el Wi-Fi funciona, comprueba también que la fecha y la hora del lector son correctas")
+  "A part of the book you have read will be sent to the configured AI (%s) to write the recap. The terms and conditions of that AI service apply.\n\nSend now?")
+X(TEST_TITLE, "Connection test")
+X(TEST_OK, "The reader can reach %s%s.\n\n(%s)")
+X(TEST_SECURELY, " securely")
+X(TEST_FAIL, "%s could not be reached. Check the endpoint in config.txt (Menu > AI settings)%s.\n\n(%s)")
+X(TEST_FAIL_TLS, ". If Wi-Fi works, also check that the date and time of the reader are correct")
 
 /* ---- AI status hints ---- */
-X(HINT_CONFIG, "Set up your AI service in Menu > AI settings.", "Configura tu servicio de IA en Menú > Ajustes de IA.")
-X(HINT_INPUT,
-  "There is no text before your position yet. Read a few pages and try again.",
-  "Todavía no hay texto antes de tu posición. Lee unas páginas e inténtalo de nuevo.")
+X(HINT_CONFIG, "Set up your AI service in Menu > AI settings.")
+X(HINT_INPUT, "There is no text before your position yet. Read a few pages and try again.")
 X(HINT_NETWORK,
-  "The AI service could not be reached. Check the Wi-Fi connection (and the endpoint in config.txt) and try again.",
-  "No se pudo conectar con el servicio de IA. Revisa la conexión Wi-Fi (y el endpoint en config.txt) e inténtalo de nuevo.")
-X(HINT_TLS,
-  "The secure connection failed. Check that the date and time of the reader are correct, then try again.",
-  "Falló la conexión segura. Comprueba que la fecha y la hora del lector son correctas e inténtalo de nuevo.")
-X(HINT_TIMEOUT,
-  "The AI service took too long to answer. Try again in a moment.",
-  "El servicio de IA tardó demasiado en responder. Inténtalo de nuevo en un momento.")
-X(HINT_AUTH,
-  "The AI service rejected the API key. Check api_key in config.txt (Menu > AI settings).",
-  "El servicio de IA rechazó la clave de API. Revisa api_key en config.txt (Menú > Ajustes de IA).")
-X(HINT_QUOTA,
-  "The usage limit of your AI service was reached. Wait a minute and try again, or check your plan.",
-  "Se alcanzó el límite de uso de tu servicio de IA. Espera un minuto e inténtalo de nuevo, o revisa tu plan.")
-X(HINT_MODEL,
-  "This model is not available. Check model in config.txt (Menu > AI settings).",
-  "Este modelo no está disponible. Revisa model en config.txt (Menú > Ajustes de IA).")
+  "The AI service could not be reached. Check the Wi-Fi connection (and the endpoint in config.txt) and try again.")
+X(HINT_TLS, "The secure connection failed. Check that the date and time of the reader are correct, then try again.")
+X(HINT_TIMEOUT, "The AI service took too long to answer. Try again in a moment.")
+X(HINT_AUTH, "The AI service rejected the API key. Check api_key in config.txt (Menu > AI settings).")
+X(HINT_QUOTA, "The usage limit of your AI service was reached. Wait a minute and try again, or check your plan.")
+X(HINT_MODEL, "This model is not available. Check model in config.txt (Menu > AI settings).")
 X(HINT_BAD_REQUEST,
-  "The AI service rejected the request. Try again later; if it keeps happening, check the model and endpoint in config.txt (Menu > AI settings).",
-  "El servicio de IA rechazó la petición. Inténtalo más tarde; si sigue pasando, revisa el modelo y el endpoint en config.txt (Menú > Ajustes de IA).")
-X(HINT_SERVER,
-  "The AI service is temporarily unavailable. Try again in a few minutes.",
-  "El servicio de IA no está disponible temporalmente. Inténtalo de nuevo en unos minutos.")
-X(HINT_BLOCKED,
-  "The AI service declined to summarize this text because of its content filters.",
-  "El servicio de IA se negó a resumir este texto por sus filtros de contenido.")
-X(HINT_BAD_RESPONSE,
-  "The AI service returned an incomplete answer. Try again.",
-  "El servicio de IA devolvió una respuesta incompleta. Inténtalo de nuevo.")
-X(HINT_NO_MEMORY,
-  "The reader ran out of memory. Close other apps and try again.",
-  "El lector se quedó sin memoria. Cierra otras aplicaciones e inténtalo de nuevo.")
-X(HINT_DEFAULT, "Try again.", "Inténtalo de nuevo.")
+  "The AI service rejected the request. Try again later; if it keeps happening, check the model and endpoint in config.txt (Menu > AI settings).")
+X(HINT_SERVER, "The AI service is temporarily unavailable. Try again in a few minutes.")
+X(HINT_BLOCKED, "The AI service declined to summarize this text because of its content filters.")
+X(HINT_BAD_RESPONSE, "The AI service returned an incomplete answer. Try again.")
+X(HINT_NO_MEMORY, "The reader ran out of memory. Close other apps and try again.")
+X(HINT_DEFAULT, "Try again.")
 
 /* ---- position / EPUB error hints ---- */
 X(ERR_NO_POSITION,
-  "The reader has not saved a position for this book yet. Open the book, turn a page, go back to the library and refresh the list.",
-  "El lector aún no ha guardado una posición para este libro. Abre el libro, pasa una página, vuelve a la biblioteca y actualiza la lista.")
-X(ERR_NOT_EPUB, "Only EPUB books are supported.", "Solo se admiten libros EPUB.")
-X(ERR_NO_FILE,
-  "The EPUB file of this book was not found on the reader.",
-  "No se encontró el archivo EPUB de este libro en el lector.")
-X(ERR_LIBRARY,
-  "The reader's library could not be read. Try again in a moment.",
-  "No se pudo leer la biblioteca del lector. Inténtalo de nuevo en un momento.")
-X(ERR_EPUB_IO, "The EPUB file of this book could not be opened.", "No se pudo abrir el archivo EPUB de este libro.")
-X(ERR_EPUB_DRM,
-  "This book is protected with DRM, so its text cannot be read.",
-  "Este libro está protegido con DRM, así que no se puede leer su texto.")
-X(ERR_EPUB_FORMAT,
-  "This EPUB file could not be read: its format or encoding is not supported.",
-  "No se pudo leer este archivo EPUB: su formato o codificación no es compatible.")
+  "The reader has not saved a position for this book yet. Open the book, turn a page, go back to the library and refresh the list.")
+X(ERR_NOT_EPUB, "Only EPUB books are supported.")
+X(ERR_NO_FILE, "The EPUB file of this book was not found on the reader.")
+X(ERR_LIBRARY, "The reader's library could not be read. Try again in a moment.")
+X(ERR_EPUB_IO, "The EPUB file of this book could not be opened.")
+X(ERR_EPUB_DRM, "This book is protected with DRM, so its text cannot be read.")
+X(ERR_EPUB_FORMAT, "This EPUB file could not be read: its format or encoding is not supported.")
 X(ERR_POS_NOT_EXACT,
-  "Your reading position could not be located exactly in this book, so nothing is sent (to avoid spoilers). Turn a page in the book and try again.",
-  "No se pudo localizar con exactitud tu posición de lectura en este libro, así que no se envía nada (para evitar spoilers). Pasa una página del libro e inténtalo de nuevo.")
-X(ERR_GENERIC, "Something went wrong. Try again.", "Algo salió mal. Inténtalo de nuevo.")
+  "Your reading position could not be located exactly in this book, so nothing is sent (to avoid spoilers). Turn a page in the book and try again.")
+X(ERR_GENERIC, "Something went wrong. Try again.")
 
 /* ---- reading the text to send ---- */
-X(READ_NO_POSITION, "no verified position", "no hay una posición verificada")
-X(READ_EPUB_CHANGED,
-  "the EPUB changed since it was last read: tap Refresh",
-  "el EPUB ha cambiado desde la última lectura: pulsa Actualizar")
-X(READ_UNVERIFIED, "%s (the position cannot be verified)", "%s (no se puede verificar la posición)")
-X(READ_MISMATCH,
-  "the extracted text does not match the verified one: tap Refresh",
-  "el texto extraído no coincide con el verificado: pulsa Actualizar")
+X(READ_NO_POSITION, "no verified position")
+X(READ_EPUB_CHANGED, "the EPUB changed since it was last read: tap Refresh")
+X(READ_UNVERIFIED, "%s (the position cannot be verified)")
+X(READ_MISMATCH, "the extracted text does not match the verified one: tap Refresh")

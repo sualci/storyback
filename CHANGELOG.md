@@ -12,6 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   update** at the top of an earlier recap that is being updated). The request to the AI service stops within
   about a second, nothing is saved, and the page shows again what it showed before. If the answer had already
   arrived, it is discarded too. `recap_ai.log` records "cancelled by the user".
+- The app is now also in **German, French, Italian and Polish**. It follows the reader's language as before, or
+  choose one with `language=de`, `fr`, `it` or `pl` in `config.txt`. The recap itself is still written in the
+  language of the book.
 
 ### Changed
 
