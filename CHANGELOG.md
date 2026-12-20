@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-20
+
+Coming from 1.1.0 or later, install it from **Menu > Check for updates**.
+
 ### Added
 
 - **Cancel** a recap while it is being created: on the book's page, below the progress message (or **Cancel
