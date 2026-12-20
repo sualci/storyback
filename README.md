@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/recap-summary.png" alt="StoryBack showing a recap of The Adventures of Tom Sawyer up to page 72" width="360">
+  <img src="docs/images/recap-summary.png" alt="StoryBack showing a recap of The Adventures of Tom Sawyer up to page 79" width="360">
 </p>
 
 **StoryBack** is a native app for PocketBook e-readers that helps you get back into a book you left half-read.
@@ -40,22 +40,9 @@ Version 1.1.0 — see [CHANGELOG.md](CHANGELOG.md).
     <td>Your AI sums it up: the plot so far, the main characters and the scene where you stopped.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/books-in-progress.png" alt="List of books in progress, with cover and progress"></td>
+    <td><img src="docs/images/books-in-progress.png" alt="List of books in progress, with cover, progress and saved-recap mark"></td>
     <td><img src="docs/images/create-recap.png" alt="Book screen with the Create recap button"></td>
     <td><img src="docs/images/recap-where-you-left-off.png" alt="Recap with the characters and where you left off"></td>
-  </tr>
-</table>
-
-## Screenshots
-
-<table>
-  <tr>
-    <th>In the Applications menu</th>
-    <th>Created in the background</th>
-  </tr>
-  <tr>
-    <td><img src="docs/images/applications-menu.png" alt="StoryBack with its own icon in the reader's Applications menu" width="280"></td>
-    <td><img src="docs/images/creating-recap.png" alt="A recap being created while you keep using the reader" width="280"></td>
   </tr>
 </table>
 
@@ -174,9 +161,9 @@ Whichever service you choose, its own terms apply to what you send (see [Legal n
 | `api_key` | none | Access token. Optional for local servers |
 | `model` | `gemini-flash-latest` | Model name. The default always points to Google's current Flash model; write a version (e.g. `gemini-3.5-flash`) to pin it. Required with `provider=openai` |
 | `language` | `auto` | App language: `en`, `es`, `de`, `fr`, `it`, `pl` or `auto` (the reader's language; English if unsupported) |
-| `max_chars` | `500000` | Bytes of read text sent at most (only the most recent part, about 80,000 words). Lower it for small local models |
-| `timeout` | `90` | Seconds per attempt |
-| `attempts` | `2` | Attempts for temporary errors |
+| `max_chars` | `500000` | Bytes of read text sent at most (only the most recent part, about 80,000 words). Range 2000 to 2000000. Lower it for small local models |
+| `timeout` | `90` | Seconds per attempt (10 to 600) |
+| `attempts` | `2` | Attempts for temporary errors (1 to 4) |
 | `ca_file` | none | Root certificate file, only if the secure connection to the AI service fails (not used for updates) |
 
 **Menu > Test AI connection** checks Wi-Fi and that the configured server answers (it sends no key and no text).
@@ -186,7 +173,8 @@ Whichever service you choose, its own terms apply to what you send (see [Legal n
 1. The start screen lists the books you have started and not finished (at least 5 pages read), up to the 30 most
    recently opened. Tap the refresh button (top right) to reload it.
 2. Tap a book, then **Create recap**. The first time, StoryBack asks for your consent to send the text to your
-   AI service.
+   AI service. The recap is created in the background: you can go back to the list or open other books
+   meanwhile, and **Cancel** (or **Cancel update**) stops the request and saves nothing.
 3. Turn the recap's pages with the arrows, the page keys, or by tapping the left or right half of the text.
    The recap is saved until you finish the book or remove it; after you read further, **Update recap** brings it
    up to date by sending the saved recap and only the text read since (a full recap when that cannot be verified,
@@ -299,7 +287,7 @@ src/main/        InkView entry point
 src/tools/       PC tools (epub_probe, recap_probe)
 tests/epub/      PC tests
 tools/           build, packaging, icon and analysis scripts
-docs/            ARCHITECTURE.md (end-to-end flow, technical decisions) and BUILD.md (SDK setup), in Spanish;
+docs/            ARCHITECTURE.md (end-to-end flow, technical decisions) and BUILD.md (SDK setup);
                  images/ holds the README screenshots and logo
 ```
 

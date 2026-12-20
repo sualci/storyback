@@ -83,7 +83,7 @@ cmake --build build/cmake-b300-6.8 --parallel 2
 
 Notes:
 - The root `CMakeLists.txt` refuses to build without the cross toolchain; PC builds go through `tests/epub`.
-- The shared libraries (`pbr_epub`, `pbr_common`, `pbr_ai`, `pbr_launcher`, `pbr_recap_core`) are defined once in
+- The shared libraries (`pbr_epub`, `pbr_common`, `pbr_ai`, `pbr_launcher`, `pbr_update`, `pbr_recap_core`) are defined once in
   `cmake/pbr_libs.cmake` and used by both the ARM build and the PC tests.
 - `tools/config.example.txt` is embedded in the app at configure time (generated `build/.../generated/config_example.h`);
   the app writes it as `config.txt` the first time the user opens **Menu > AI settings**. Editing the file
@@ -109,6 +109,7 @@ project's code) and runs ctest. No SDK, device or network is needed: the HTTP tr
 | `ai` | Config file, Gemini and OpenAI-compatible requests/responses, retries, tail selection |
 | `i18n` | UI texts in every language (none missing, same printf conversions as English, short title-row buttons) and language selection |
 | `launcher` | Registration in `view.json` (title and icon) |
+| `update` | Release check, version comparison, download and checked install of updates, SHA-256 |
 | `recap` | Library database snapshot, session and cache, saved recaps, recap job. Needs SQLite headers |
 
 `recap` is skipped (with a CMake warning) when SQLite's development files are missing. Either install

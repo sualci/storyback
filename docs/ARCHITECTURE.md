@@ -201,7 +201,7 @@ by an update.
 | Dark mode | **Firmware screen inversion**: `IvSetAppCapability(APP_CAPABILITY_SUPPORT_SCREEN_INVERSION)` at start-up; covers are drawn pre-inverted while `IvGetScreenModeInversion()` is on, and `EVT_SCREEN_INVERSION_MODE_CHANGED` repaints | The firmware inverts the whole screen, as for its own apps, so the drawing code keeps a single black-on-white palette; only photos (covers) would otherwise show as negatives |
 | Launcher icon | **`tools/make_icon.py`**, embedded in `storyback_icons.h` in every size of the firmware's app icons (66, 74, 94, 110, 122 px); at start-up the app measures a theme app icon (`desktop_app_library`, only its width) and installs the closest size, 94 px if unknown | One binary for every model: an icon of another size than the other apps' makes the launcher put the app name on a different line. The chosen size is written to `launcher.log` |
 | Build | **CMake** + SDK B300 6.8 (Clang 7 ARM softfp) | Official toolchain |
-| Tests | **ctest** on PC (GCC) with ASan/UBSan | The logic does not depend on InkView and is tested on Linux |
+| Tests | **ctest** on PC (GCC, `-Wall -Wextra -Wpedantic -Werror`) | The logic does not depend on InkView and is tested on Linux |
 
 Everything that comes from the firmware (SQLite, libcurl, InkView, FreeType) is linked dynamically, so the binary
 is small and nothing else has to be redistributed.
@@ -283,8 +283,8 @@ the updater are tested on PC with no network or InkView.
 - The `explorer-3.db` schema is not officially documented and may change with the firmware; schema errors are
   shown as such.
 - The cache depends on the EPUB's size and mtime; a replacement identical in both would not be detected.
-- A recap request can take up to `timeout` × `attempts` and cannot be cancelled; only one runs at a time. It
-  continues while you use the app, but closing the app ends it. Whether it keeps running while the reader shows
+- A recap request can take up to `timeout` × `attempts`; it can be cancelled (§1.2), and only one runs at a
+  time. It continues while you use the app, but closing the app ends it. Whether it keeps running while the reader shows
   another app, or while the device sleeps, depends on the firmware and has not been verified yet.
 - It has only been tested on the PocketBook Verse Pro Color (B300), firmware 6.8.
 

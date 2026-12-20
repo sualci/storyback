@@ -18,7 +18,7 @@ bash tools/check-abi.sh <sysroot>   # can the built app load with another SDK's 
 - Tests: `epub`, `epub_probe`, `ai`, `i18n`, `launcher`, `update`, `recap` (sources in `tests/epub/`). Real-EPUB check: `tools/validate_real_epubs.py`.
 - `recap` needs SQLite headers and is skipped without them: install `libsqlite3-dev`, or copy only `sqlite3.h` from the SDK sysroot to a separate folder and pass `-DSQLite3_INCLUDE_DIR=<that folder> -DSQLite3_LIBRARY=/usr/lib/x86_64-linux-gnu/libsqlite3.so.0` to the `tests/epub` CMake configure. Never point it at the SDK's whole `usr/include` (its ARM libc headers break the PC build). See `docs/BUILD.md`, "PC (host) tests".
 - A warning from `third_party/miniz/miniz.c` about large-file I/O is expected; any other warning is new.
-- Root `CMakeLists.txt` refuses non-cross builds; PC tests use `tests/epub/CMakeLists.txt`. Shared libs (`pbr_epub`, `pbr_ai`, `pbr_recap_core`) live once in `cmake/pbr_libs.cmake`.
+- Root `CMakeLists.txt` refuses non-cross builds; PC tests use `tests/epub/CMakeLists.txt`. Shared libs (`pbr_epub`, `pbr_common`, `pbr_ai`, `pbr_launcher`, `pbr_update`, `pbr_recap_core`) live once in `cmake/pbr_libs.cmake`.
 - SDK setup quirks (`/BUILD/SDK-B300-6.8` symlink, `libtinfo.so.5`, use `7zz` not p7zip): `docs/BUILD.md` §3.
 
 ## Architecture
